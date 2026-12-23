@@ -12,6 +12,15 @@ PUBLIC_DOMAIN_ALLOWLIST = {
     "pypi.org",
     "npmjs.com",
     "stackoverflow.com",
+    "docker.io",
+    "gcr.io",
+    "ghcr.io",
+    "quay.io",
+    "registry-1.docker.io",
+    "index.docker.io",
+    "registry.access.redhat.com",
+    "registry.gitlab.com",
+    "docker.elastic.co",
 }
 
 TECH_FILENAME_ALLOWLIST = {
@@ -43,6 +52,10 @@ PYTHON_MOD_PREFIXES = (
     "subprocess.",
     "datetime.",
     "session.",
+    "csv.",
+    "concurrent.",
+    "packaging.",
+    "parsed_url.",
 )
 
 FILE_EXTENSIONS_IGNORE = {
@@ -63,6 +76,89 @@ FILE_EXTENSIONS_IGNORE = {
     "lock",
     "xml",
     "csv",
+}
+
+# Attributs et méthodes Python courants pour éviter les faux positifs sur obj.attr
+CODE_ATTR_IGNORE = {
+    "get",
+    "set",
+    "items",
+    "keys",
+    "values",
+    "append",
+    "extend",
+    "pop",
+    "strip",
+    "lstrip",
+    "rstrip",
+    "replace",
+    "split",
+    "rsplit",
+    "join",
+    "lower",
+    "upper",
+    "startswith",
+    "endswith",
+    "format",
+    "returncode",
+    "stdout",
+    "stderr",
+    "submit",
+    "result",
+    "writer",
+    "reader",
+    "writerow",
+    "url",
+    "text",
+    "status_code",
+    "headers",
+    "auth",
+    "verify",
+    "resolve",
+    "mkdir",
+    "is_file",
+    "netloc",
+    "path",
+}
+
+# TLDs réseau reconnus pour filtrer la règle DOMAIN hors contexte URL
+REAL_TLDS = {
+    "com",
+    "net",
+    "org",
+    "io",
+    "dev",
+    "app",
+    "co",
+    "fr",
+    "de",
+    "uk",
+    "eu",
+    "us",
+    "nl",
+    "ch",
+    "be",
+    "es",
+    "it",
+    "ai",
+    "cloud",
+    "internal",
+    "local",
+    "lan",
+    "corp",
+    "intra",
+    "home",
+    "example",
+    "exemple",
+    "test",
+    "gov",
+    "edu",
+    "info",
+    "biz",
+    "tech",
+    "online",
+    "site",
+    "store",
 }
 
 # 0 = masquage complet ; 2 = garde les 2 premiers segments (ex. trivy.apps.@@DOMAIN_SUFFIX_1@@)
@@ -138,6 +234,13 @@ RULES = [
             r"\b([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s\"']+):([^\s\"']+)@([A-Za-z0-9.-]+)(?=[:/?#\s\"']|$)"
         ),
         "uri_creds",
+    ),
+    (
+        "URL",
+        re.compile(
+            r"\b(https?://)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)(?=[:/?#\s\"']|$)"
+        ),
+        "url_host",
     ),
     (
         "ACCESS_KEY",
@@ -910,18 +1013,32 @@ class AnonymizerApp:
             used_origs.append(value)
         return tok
 
-    def _is_code_or_file_noise(self, domain: str) -> bool:
+    def _is_code_or_file_noise(self, domain: str, context_before: str = "") -> bool:
         d = domain.lower().rstrip(".")
+        if d.startswith("@@") and d.endswith("@@"):
+            return True
         if d in self.session_allowlist:
             return True
         if d in TECH_FILENAME_ALLOWLIST or d in PYTHON_ATTR_ALLOWLIST:
             return True
         if d.startswith(PYTHON_MOD_PREFIXES):
             return True
+
+        # Ignore les motifs juste après "from " ou "import "
+        ctx_tail = context_before.rstrip(" \t")
+        if ctx_tail.endswith(("from", "import")):
+            return True
+
         parts = d.rsplit(".", 1)
         if len(parts) == 2:
-            _left, ext = parts
+            left, ext = parts
             if ext in FILE_EXTENSIONS_IGNORE:
+                return True
+            if ext in CODE_ATTR_IGNORE:
+                return True
+            if ext not in REAL_TLDS:
+                return True
+            if "_" in left and ext not in REAL_TLDS:
                 return True
         return False
 
@@ -937,8 +1054,9 @@ class AnonymizerApp:
         used_tokens: list[str],
         used_origs: list[str],
         allow_partial: bool = True,
+        context_before: str = "",
     ) -> str:
-        if self._is_code_or_file_noise(domain) or self._is_public_allowed_domain(domain):
+        if self._is_code_or_file_noise(domain, context_before) or self._is_public_allowed_domain(domain):
             return domain
 
         parts = domain.split(".")
@@ -954,6 +1072,9 @@ class AnonymizerApp:
 
     def do_anon(self) -> None:
         try:
+            in_first = self.input_panel._first
+            out_first = self.output_panel._first
+
             text = self.input_panel.get_text()
             used_tokens: list[str] = []
             used_origs: list[str] = []
@@ -1025,6 +1146,14 @@ class AnonymizerApp:
                         rest = full[m.end(4) - m.start(0) :]
                         return _protect_tokens(f"{scheme}{tok_user}:{tok_pwd}@{tok_host}{rest}")
 
+                    if mode == "url_host":
+                        scheme = m.group(1)
+                        host = m.group(2)
+                        if host.lower() in self.session_allowlist or self._is_public_allowed_domain(host):
+                            return full
+                        tok_host = self._get_token("HOST", host, used_tokens, used_origs)
+                        return _protect_tokens(f"{scheme}{tok_host}")
+
                     if mode == "kv_value_quoted":
                         for grp_idx in (2, 3, 4):
                             val = m.group(grp_idx)
@@ -1055,8 +1184,16 @@ class AnonymizerApp:
                         return _protect_tokens(full[:start] + tok_val + full[end:])
 
                     if mode == "domain_filter":
+                        src = m.string
+                        ctx_start = max(0, m.start(0) - 16)
+                        context_before = src[ctx_start : m.start(0)]
                         return _protect_tokens(
-                            self._anonymize_domain(full, used_tokens, used_origs)
+                            self._anonymize_domain(
+                                full,
+                                used_tokens,
+                                used_origs,
+                                context_before=context_before,
+                            )
                         )
 
                     return _protect_tokens(self._get_token(label, full, used_tokens, used_origs))
@@ -1074,6 +1211,16 @@ class AnonymizerApp:
             self._last_output_tag = "diff_green"
             self._apply_highlights()
             self._update_status()
+
+            def _restore_scroll() -> None:
+                self._syncing = True
+                try:
+                    self.input_panel.set_view_fraction(in_first)
+                    self.output_panel.set_view_fraction(out_first)
+                finally:
+                    self._syncing = False
+
+            self.root.after_idle(_restore_scroll)
         except Exception as exc:
             self.status_var.set(f"erreur: {exc}")
 
