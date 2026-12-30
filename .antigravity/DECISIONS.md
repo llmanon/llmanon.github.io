@@ -160,3 +160,14 @@ Log of architectural decisions maintained across validated milestones.
   - Place `N chars` + `Import file` inside the `INPUT` terminal header (top right) and `Download output` + `Copy output` inside the `OUTPUT` terminal header (top right), keeping a clean 1-line central bar (`Manual`, `Scroll`, `Diff` on the left; memory counter popover, `Reset RAM`, `← Deanonymize`, `Anonymize →` on the right).
   - Center the 4 color-coded pills in the bottom footer in exact order: `Local Only` (green), `Disclaimer` (sober red), `User Guide` (sober blue), and `Offline bundle` (sober yellow), with centered upward popovers.
 - **Consequences**: Balanced, self-contained terminal panels with zero visual clutter and full responsive popover readability.
+
+---
+
+## ADR-014 — Fused `INPUT` / `OUTPUT` Top Tabs & Bottom-Right In-Terminal Action Docks
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Combining the seamless folder-style `INPUT` / `OUTPUT` top tabs with discreet bottom-right overlay docks inside each terminal preserves the ultra-dark anthracite framing, central 1-line control bar, and centered 4-pill footer while maximizing clean text area.
+- **Decision**:
+  - Restore fused top tabs (`INPUT` and `OUTPUT`) seamlessly connected to each `#07080a` terminal border.
+  - Dock `N chars` + `Import file` in the bottom-right corner inside `INPUT`, and `Download output` + `Copy output` in the bottom-right corner inside `OUTPUT`, with matching `48px` bottom padding on backdrop, textarea, and output view so bottom lines are never obscured and diff alignment stays exact.
+- **Consequences**: Signature terminal aesthetic with zero text overlap and exact parity with `src/llmanon.py`'s bottom-right docked copy button.
