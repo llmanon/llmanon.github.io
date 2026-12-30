@@ -254,3 +254,16 @@ Log of architectural decisions maintained across validated milestones.
   - Replace the download popover/modal with a discreet direct `Source Code </>` pill linking to the GitHub repository, and add a matching `↓` icon badge on `Offline bundle` (direct `.zip` download) across web, `llmanon-local.html`, and `src/llmanon.py`.
   - Bundle `llmanon-local.html` (with `#bg-pipeline` animation preserved and exact SHA-256 CSP hashes) inside `llmanon-offline.zip` (`llmanon/llmanon-local.html`) as well as publishing it as a direct Release asset, verified via `cmp` in CI/Release and real ZIP extraction in `tests/test_rules.py`, while keeping `src/llmanon.py` strictly static.
 - **Consequences**: Single complete offline archive (`llmanon-local.html` + `llmanon.py` + `llmanon-win.bat` + `llmanon-lin.sh` + `README.txt`), uniform English footer pills with matching icons, and enforced ZIP parity in CI/Release.
+
+---
+
+## ADR-022 — Remove Redundant `Offline bundle` Action from Offline Editions Only
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Users already running `llmanon-local.html` or the desktop Python/Tkinter app (`src/llmanon.py`) are already in offline mode, making the `Offline bundle ↓` download action redundant in those editions while it remains essential on the hosted web console (`llmanon.github.io`).
+- **Decision**:
+  - Keep `web/` completely unchanged (`Local Only`, `Disclaimer`, `User Guide`, `Offline bundle ↓`, `Source Code </>`).
+  - Strip the `Offline bundle` footer link (and update the offline mode privacy bullet) during `build_single_file_html()` in `scripts/build_offline_bundle.py`, preserving `#bg-pipeline` + vertical pipeline and strict recalculated SHA-256 CSP hashes.
+  - Remove the `Offline bundle ↓` button and unused download handler from `src/llmanon.py` while keeping seamless folder tabs and strictly zero background animation.
+  - Enforce both rules in `tests/test_rules.py` (present on `web/`, absent in `llmanon-local.html` and `src/llmanon.py`).
+- **Consequences**: Cleaner, context-appropriate 4-pill footer in offline editions with zero regression on the hosted web console or offline ZIP packaging.

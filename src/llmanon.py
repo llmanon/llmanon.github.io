@@ -172,10 +172,6 @@ PARTIAL_DOMAIN_KEEP_LABELS = 2
 MANUAL_TOKEN_LABEL = "MASKED"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 REPO_URL = "https://github.com/llmanon/llmanon.github.io"
-RELEASES_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest"
-OFFLINE_ZIP_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-offline.zip"
-LOCAL_HTML_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-local.html"
-SHA256SUMS_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/SHA256SUMS"
 
 THEME = {
     "bg": "#111317",
@@ -1140,7 +1136,7 @@ class AnonymizerApp:
         )
         self.copy_btn.pack(side="left", padx=(0, 3), pady=2)
 
-        # 4. Centered 4-pill footer: Local Only (green) · Disclaimer (red) · User Guide (blue) · Offline bundle (yellow)
+        # 4. Centered 4-pill footer: Local Only (green) · Disclaimer (red) · User Guide (blue) · Source Code (neutral)
         footer_wrap = tk.Frame(root, bg=THEME["bg"])
         footer_wrap.pack(fill="x", padx=18, pady=(8, 10))
 
@@ -1173,16 +1169,6 @@ class AnonymizerApp:
             "User Guide  ?",
             lambda: self.open_info_popup("guide"),
             variant="blue",
-            height=26,
-            font_size=8,
-            mono=self.mono,
-        ).pack(side="left", padx=(0, 8))
-
-        RoundedButton(
-            footer,
-            "Offline bundle  ↓",
-            self.download_offline_zip,
-            variant="yellow",
             height=26,
             font_size=8,
             mono=self.mono,
@@ -1401,10 +1387,6 @@ class AnonymizerApp:
         ).pack(side="right")
 
         win.bind("<Escape>", lambda _e: win.destroy())
-
-    def download_offline_zip(self) -> None:
-        webbrowser.open(OFFLINE_ZIP_URL)
-        self._show_feedback("Opening llmanon-offline.zip download")
 
     def open_source_repo(self) -> None:
         webbrowser.open(REPO_URL)

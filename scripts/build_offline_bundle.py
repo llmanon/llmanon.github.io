@@ -323,6 +323,35 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
         raise RuntimeError("Missing closing </body> tag in web/index.html")
     html = html.replace("</body>", f"  <script>{js_bundle}</script>\n</body>", 1)
 
+    # Remove the redundant "Offline bundle" download link from the standalone offline HTML footer
+    html, offline_link_removed = re.subn(
+        r'\n?[ \t]*<a\b[^>]*class="[^"]*\bpill-footer-yellow\b[^"]*"[^>]*>[\s\S]*?</a>\n?',
+        "\n",
+        html,
+        count=1,
+    )
+    if offline_link_removed != 1:
+        raise RuntimeError("Failed to remove Offline bundle link for single-file offline HTML")
+
+    html = html.replace(
+        'aria-label="Privacy, disclaimer, user guide, and offline bundle"',
+        'aria-label="Privacy, disclaimer, user guide, and source code"',
+        1,
+    )
+
+    privacy_offline_bullet = (
+        "<li><strong>Full offline mode:</strong> download the standalone "
+        "<strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) "
+        "to run locally with no internet connection at all.</li>"
+    )
+    if privacy_offline_bullet in html:
+        html = html.replace(
+            privacy_offline_bullet,
+            "<li><strong>Full offline mode:</strong> running locally from standalone "
+            "<code>llmanon-local.html</code> with no internet connection required.</li>",
+            1,
+        )
+
     return html
 
 
