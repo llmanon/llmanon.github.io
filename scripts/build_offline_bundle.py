@@ -252,7 +252,7 @@ def _csp_sha256(content: str) -> str:
 def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
     """Assemble web/ into a self-contained offline HTML file with strict SHA-256 CSP."""
     web_root = repo_root / WEB_DIR
-    required = ("index.html", "styles.css", "engine.js", "app.js", "favicon.svg")
+    required = ("index.html", "styles.css", "engine.js", "app.js", "assets/favicon.svg")
     missing = [name for name in required if not (web_root / name).is_file()]
     if missing:
         raise FileNotFoundError("Missing web assets for single-file build: " + ", ".join(missing))
@@ -261,7 +261,7 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
     css = _normalize_lf((web_root / "styles.css").read_text(encoding="utf-8")).strip() + "\n"
     engine_js = _normalize_lf((web_root / "engine.js").read_text(encoding="utf-8")).strip()
     app_js = _normalize_lf((web_root / "app.js").read_text(encoding="utf-8")).strip()
-    favicon_svg = _normalize_lf((web_root / "favicon.svg").read_text(encoding="utf-8")).strip()
+    favicon_svg = _normalize_lf((web_root / "assets" / "favicon.svg").read_text(encoding="utf-8")).strip()
 
     js_bundle = engine_js + "\n\n" + app_js + "\n"
     if "</style" in css.lower():
@@ -296,8 +296,10 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
     if csp_count != 1:
         raise RuntimeError("Failed to update Content-Security-Policy meta tag in web/index.html")
 
-    html = html.replace('href="favicon.svg"', f'href="{favicon_data_uri}"')
-    html = html.replace('src="favicon.svg"', f'src="{favicon_data_uri}"')
+    if 'href="assets/favicon.svg"' not in html:
+        raise RuntimeError("Failed to locate assets/favicon.svg link in web/index.html")
+    html = html.replace('href="assets/favicon.svg"', f'href="{favicon_data_uri}"')
+    html = html.replace('src="assets/favicon.svg"', f'src="{favicon_data_uri}"')
 
     css_link_tag = '<link rel="stylesheet" href="styles.css">'
     if css_link_tag not in html:

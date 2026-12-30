@@ -306,8 +306,10 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline release link & key UI labels present
+        # Offline release link, favicon & key UI labels present
         self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
+        self.assertIn('href="assets/favicon.svg"', html)
+        self.assertTrue((WEB_DIR / "assets" / "favicon.svg").is_file())
         self.assertIn("Local Only · No Data Upload", html)
         self.assertIn("User Guide", html)
         self.assertIn("Disclaimer", html)
@@ -332,7 +334,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             "eval(",
             "new Function",
         )
-        web_files = [p for p in WEB_DIR.iterdir() if p.is_file()]
+        web_files = [p for p in WEB_DIR.rglob("*") if p.is_file()]
         self.assertGreater(len(web_files), 0)
         for file_path in web_files:
             content = file_path.read_text(encoding="utf-8")
@@ -340,7 +342,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
                 self.assertNotIn(
                     token,
                     content,
-                    f"Forbidden API/pattern '{token}' found in {file_path.name}",
+                    f"Forbidden API/pattern '{token}' found in {file_path.relative_to(WEB_DIR)}",
                 )
 
     def test_governance_and_preserved_files(self) -> None:
@@ -473,8 +475,8 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             self.assertNotIn("styles.css", local_html)
             self.assertNotIn('src="engine.js"', local_html)
             self.assertNotIn('src="app.js"', local_html)
-            self.assertNotIn('href="favicon.svg"', local_html)
-            self.assertNotIn('src="favicon.svg"', local_html)
+            self.assertNotIn('href="assets/favicon.svg"', local_html)
+            self.assertNotIn('src="assets/favicon.svg"', local_html)
             self.assertNotIn("unsafe-inline", local_html)
             self.assertIn("default-src 'none'", local_html)
             self.assertIn("connect-src 'none'", local_html)
