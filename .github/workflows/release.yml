@@ -1,0 +1,89 @@
+name: Release — Offline Bundle
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version du pack hors-ligne pour build manuel (sans publication Release)"
+        required: false
+        default: "manual"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release-offline-bundle:
+    name: Build and publish offline bundle
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run test and security gate
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Resolve release version
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "push" ]; then
+            echo "RELEASE_TAG=$REF_NAME" >> "$GITHUB_ENV"
+            echo "RELEASE_VERSION=$REF_NAME" >> "$GITHUB_ENV"
+          else
+            echo "RELEASE_TAG=" >> "$GITHUB_ENV"
+            echo "RELEASE_VERSION=${INPUT_VERSION:-manual}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build deterministic offline bundle
+        run: python scripts/build_offline_bundle.py --version "$RELEASE_VERSION" --output-dir dist
+
+      - name: Verify SHA-256 checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          sha256sum -c ./*.sha256
+
+      - name: Upload bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: llmanon-offline-${{ env.RELEASE_VERSION }}
+          path: dist/llmanon-offline-*
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" dist/llmanon-offline-*.zip dist/llmanon-offline-*.zip.sha256 --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              dist/llmanon-offline-*.zip \
+              dist/llmanon-offline-*.zip.sha256 \
+              --title "llmanon $RELEASE_TAG (Pack hors-ligne RAM-only)" \
+              --generate-notes
+          fi

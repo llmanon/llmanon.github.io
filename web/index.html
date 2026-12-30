@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>llmanon — Console RAM-only</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="engine.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22">
+        <h1 class="brand-title">llmanon</h1>
+        <span class="pill pill-ram" title="Exécution locale uniquement en mémoire vive. F5 ou Reset RAM purge tout.">
+          <span class="status-dot" aria-hidden="true"></span>
+          RAM-only · Zéro réseau
+        </span>
+      </div>
+      <div class="topbar-actions">
+        <a
+          class="btn btn-ghost btn-sm"
+          href="https://github.com/m4tbc/llmanon/releases/latest"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Télécharger le pack hors-ligne depuis GitHub Releases"
+        >
+          Pack hors-ligne (Releases)
+        </a>
+        <button
+          id="exclusions-btn"
+          type="button"
+          class="pill pill-interactive"
+          aria-haspopup="dialog"
+          aria-controls="exclusions-dialog"
+        >
+          Exclusions : 0
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel-section" aria-labelledby="input-heading">
+        <div class="panel-header">
+          <div class="panel-header-left">
+            <h2 id="input-heading" class="panel-title">ENTRÉE</h2>
+            <p class="panel-hint">Clic rouge/jaune = exclure/réintégrer · Clic bleu = annuler manuel · Sélection + Manuel</p>
+          </div>
+          <span class="panel-meta" id="input-meta">0 car.</span>
+        </div>
+
+        <div id="input-shell" class="editor-shell">
+          <div id="input-backdrop" class="editor-backdrop" aria-hidden="true"></div>
+          <textarea
+            id="input-text"
+            class="editor-textarea"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            placeholder="Collez un extrait sensible à anonymiser (secrets, DSN, IP, emails, domaines) ou une réponse LLM contenant des jetons @@TYPE_N@@..."
+          ></textarea>
+        </div>
+      </section>
+
+      <section class="control-bar" aria-label="Contrôles d'anonymisation">
+        <div class="control-group">
+          <button id="btn-manual" type="button" class="btn" title="Masquer la sélection courante en @@MASKED_N@@">
+            Manuel
+          </button>
+          <button id="btn-scroll" type="button" class="btn is-active" aria-pressed="true" title="Synchroniser le défilement ENTRÉE / SORTIE">
+            Scroll
+          </button>
+          <button id="btn-diff" type="button" class="btn is-active" aria-pressed="true" title="Afficher ou masquer les surlignages">
+            Diff
+          </button>
+        </div>
+
+        <div class="control-group control-group-right">
+          <span id="status-counter" class="status-text" aria-live="polite">0 variables en mémoire</span>
+          <button id="btn-reset" type="button" class="btn btn-danger" title="Purger intégralement la RAM, les mappings et les zones texte">
+            Reset RAM
+          </button>
+          <button id="btn-deanon" type="button" class="btn" title="Réhydrater les jetons @@TYPE_N@@ (Ctrl+Shift+Entrée)">
+            ← Désanonymiser
+          </button>
+          <button id="btn-anon" type="button" class="btn btn-primary" title="Anonymiser l'entrée (Ctrl+Entrée)">
+            Anonymiser →
+          </button>
+        </div>
+      </section>
+
+      <section class="panel-section" aria-labelledby="output-heading">
+        <div class="panel-header">
+          <div class="panel-header-left">
+            <h2 id="output-heading" class="panel-title">SORTIE</h2>
+            <span id="feedback-msg" class="feedback-text" aria-live="polite"></span>
+          </div>
+          <button id="btn-copy" type="button" class="btn btn-sm">
+            Copier sortie
+          </button>
+        </div>
+
+        <div class="output-shell">
+          <pre id="output-view" class="output-view" tabindex="0" aria-label="Résultat en sortie"></pre>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>Jetons compatibles <code>src/llmanon.py</code> : <code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code></span>
+      <span>Recharger (F5) ou cliquer <strong>Reset RAM</strong> efface toute trace en mémoire.</span>
+    </footer>
+  </div>
+
+  <dialog id="exclusions-dialog" class="modal" aria-labelledby="exclusions-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="exclusions-title" class="modal-title">Exclusions de session (RAM)</h2>
+        <button id="btn-close-excl" type="button" class="btn btn-sm btn-ghost" aria-label="Fermer">Fermer</button>
+      </div>
+      <div class="modal-body">
+        <p id="exclusions-empty" class="modal-empty">Aucune exclusion active dans cette session.</p>
+        <ul id="exclusions-list" class="exclusions-list"></ul>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-clear-excl" type="button" class="btn btn-sm">Tout réintégrer</button>
+        <button id="btn-done-excl" type="button" class="btn btn-sm btn-primary">Terminé</button>
+      </div>
+    </div>
+  </dialog>
+</body>
+</html>
