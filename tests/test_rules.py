@@ -284,9 +284,20 @@ class TestPythonRules(unittest.TestCase):
         self.assertEqual(LLMANON.THEME["bg"], "#111317")
         self.assertEqual(LLMANON.THEME["panel"], "#07080a")
         self.assertEqual(LLMANON.THEME["border"], "#22262e")
-        self.assertTrue(LLMANON.OFFLINE_ZIP_URL.endswith("/releases/latest/download/llmanon-offline.zip"))
-        self.assertTrue(LLMANON.SHA256SUMS_URL.endswith("/releases/latest/download/SHA256SUMS"))
-        self.assertTrue(LLMANON.LOCAL_HTML_URL.endswith("/releases/latest/download/llmanon-local.html"))
+        self.assertEqual(LLMANON.REPO_URL, "https://github.com/llmanon/llmanon.github.io")
+        self.assertFalse(hasattr(LLMANON.AnonymizerApp, "download_offline_zip"))
+        py_source = SRC_LLMANON.read_text(encoding="utf-8")
+        self.assertNotIn("Offline bundle", py_source)
+        self.assertNotIn("bg-pipeline", py_source)
+        self.assertNotIn("initBackgroundPipeline", py_source)
+        for desktop_token in (
+            "Local Only  i",
+            "Disclaimer  !",
+            "User Guide  ?",
+            "Source Code  </>",
+            "_tab_seam",
+        ):
+            self.assertIn(desktop_token, py_source)
         _run_anon(self.app, "ip=198.51.100.42 mail=alice@corp.example")
         breakdown = dict(self.app.get_token_breakdown())
         self.assertEqual(breakdown.get("IPV4"), 1)
@@ -518,11 +529,15 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 "Local Only",
                 "Disclaimer",
                 "User Guide",
-                "Offline bundle",
                 "Source Code",
-                "releases/latest/download/llmanon-offline.zip",
             ):
                 self.assertIn(ui_token, local_html)
+            local_html_markup = re.sub(r"<style>[\s\S]*?</style>", "", local_html)
+            self.assertNotIn("Offline bundle", local_html_markup)
+            self.assertNotIn("offline bundle", local_html_markup.lower())
+            self.assertNotIn('class="pill-btn pill-btn-sm pill-footer-yellow"', local_html_markup)
+            self.assertNotIn("releases/latest/download/llmanon-offline.zip", local_html)
+            self.assertNotIn('download="llmanon-offline.zip"', local_html)
             self.assertNotIn("source-popover", local_html)
             self.assertNotIn("Code Source", local_html)
             self.assertIn("default-src 'none'", local_html)
@@ -561,7 +576,10 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 zip_html_bytes = zf.read("llmanon/llmanon-local.html")
                 self.assertEqual(zip_html_bytes, html1.read_bytes())
                 zip_html_text = zip_html_bytes.decode("utf-8")
+                zip_html_markup = re.sub(r"<style>[\s\S]*?</style>", "", zip_html_text)
                 self.assertIn('<canvas id="bg-pipeline"', zip_html_text)
+                self.assertNotIn("Offline bundle", zip_html_markup)
+                self.assertNotIn("releases/latest/download/llmanon-offline.zip", zip_html_text)
                 self.assertIn(f"style-src '{css_hash}'", zip_html_text)
                 self.assertIn(f"script-src '{js_hash}'", zip_html_text)
 
