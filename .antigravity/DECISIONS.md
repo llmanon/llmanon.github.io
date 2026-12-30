@@ -230,3 +230,16 @@ Log of architectural decisions maintained across validated milestones.
   - Mirror every control position: `> llmanon` header; `Exclusions: N` (top-right inside `INPUT`); `N chars` + `Import file` (bottom-right inside `INPUT`); `Manual`, `Scroll`, `Diff`, `Reset RAM`, `← Deanonymize`, `Anonymize →` right-aligned on the `OUTPUT` tab row; `N variables in memory` (top-right inside `OUTPUT` opening a downward RAM breakdown popover); `Download output` + `Copy output` (`Copied!` 1.5 s feedback, bottom-right inside `OUTPUT`); and centered 4-pill color-coded footer (`Local Only`, `Disclaimer`, `User Guide`, `Offline bundle`).
   - Preserve 100% of anonymization/deanonymization rules, keyboard shortcuts (`Ctrl+Enter`, `Ctrl+Shift+Enter`), click-to-exclude, manual masking, and headless unit test compatibility.
 - **Consequences**: Complete visual and functional unification across GitHub Pages, standalone `llmanon-local.html`, and desktop `src/llmanon.py`.
+
+---
+
+## ADR-020 — Seamless Tkinter Folder Tabs, Direct ZIP Download, `Code Source` Popover & Animated `llmanon-local.html`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Improve visual polish of fused `INPUT`/`OUTPUT` tabs in Tkinter, make `Offline bundle` download `llmanon-offline.zip` in one click, surface direct transparency links (`Code Source` → repo, `llmanon-local.html`, `llmanon-offline.zip`, `SHA256SUMS`), and keep the reversible pipeline animation in `llmanon-local.html` while keeping `src/llmanon.py` strictly static.
+- **Decision**:
+  - Render `DarkTextPanel` with an explicit 1px outer border wrapper and a 1px `#07080a` top seam bridge directly under `TerminalTab` so `INPUT` / `OUTPUT` tabs join seamlessly with zero seam.
+  - Point `Offline bundle` directly to `.../releases/latest/download/llmanon-offline.zip` across web, `llmanon-local.html`, and `src/llmanon.py`.
+  - Add a `Code Source` footer button + popover/modal exposing direct links to the GitHub repository, `llmanon-local.html`, `llmanon-offline.zip`, and `SHA256SUMS`.
+  - Keep `#bg-pipeline` (and its reversible `data-bg-anim="on"` toggle) in `llmanon-local.html` with recomputed strict SHA-256 CSP hashes (superseding ADR-018), while keeping `src/llmanon.py` strictly animation-free.
+- **Consequences**: Seamless folder tabs on desktop, one-click ZIP download, full open-source/checksum transparency, and identical web experience in `llmanon-local.html`.
