@@ -249,8 +249,32 @@ def _csp_sha256(content: str) -> str:
     return "sha256-" + base64.b64encode(digest).decode("ascii")
 
 
+def _strip_bg_animation_css(css: str) -> str:
+    """Remove background animation CSS blocks for the static offline HTML build."""
+    stripped, count = re.subn(
+        r"/\*\s*BG_PIPELINE_START\s*\*/[\s\S]*?/\*\s*BG_PIPELINE_END\s*\*/\n?",
+        "",
+        css,
+    )
+    if count < 1:
+        raise RuntimeError("Failed to locate BG_PIPELINE CSS markers in web/styles.css")
+    return stripped.strip() + "\n"
+
+
+def _strip_bg_animation_js(js: str) -> str:
+    """Remove background animation JS blocks for the static offline HTML build."""
+    stripped, count = re.subn(
+        r"[ \t]*//\s*BG_PIPELINE_START[\s\S]*?//\s*BG_PIPELINE_END\n?",
+        "",
+        js,
+    )
+    if count < 2:
+        raise RuntimeError("Failed to locate BG_PIPELINE JS markers in web/app.js")
+    return stripped.strip()
+
+
 def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
-    """Assemble web/ into a self-contained offline HTML file with strict SHA-256 CSP."""
+    """Assemble web/ into a self-contained, animation-free offline HTML file with strict SHA-256 CSP."""
     web_root = repo_root / WEB_DIR
     required = ("index.html", "styles.css", "engine.js", "app.js", "assets/favicon.svg")
     missing = [name for name in required if not (web_root / name).is_file()]
@@ -258,9 +282,11 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
         raise FileNotFoundError("Missing web assets for single-file build: " + ", ".join(missing))
 
     html = _normalize_lf((web_root / "index.html").read_text(encoding="utf-8"))
-    css = _normalize_lf((web_root / "styles.css").read_text(encoding="utf-8")).strip() + "\n"
+    raw_css = _normalize_lf((web_root / "styles.css").read_text(encoding="utf-8"))
+    css = _strip_bg_animation_css(raw_css)
     engine_js = _normalize_lf((web_root / "engine.js").read_text(encoding="utf-8")).strip()
-    app_js = _normalize_lf((web_root / "app.js").read_text(encoding="utf-8")).strip()
+    raw_app_js = _normalize_lf((web_root / "app.js").read_text(encoding="utf-8"))
+    app_js = _strip_bg_animation_js(raw_app_js)
     favicon_svg = _normalize_lf((web_root / "assets" / "favicon.svg").read_text(encoding="utf-8")).strip()
 
     js_bundle = engine_js + "\n\n" + app_js + "\n"
@@ -268,6 +294,20 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
         raise ValueError("CSS contains closing </style tag; cannot inline safely.")
     if "</script" in js_bundle.lower():
         raise ValueError("JavaScript contains closing </script tag; cannot inline safely.")
+
+    # Remove background canvas and animation attribute from offline HTML
+    html, body_attr_count = re.subn(r'<body\s+data-bg-anim="[^"]*">', "<body>", html, count=1)
+    if body_attr_count != 1:
+        raise RuntimeError("Failed to strip data-bg-anim attribute from <body> in web/index.html")
+
+    html, canvas_count = re.subn(
+        r'[ \t]*<canvas\s+id="bg-pipeline"[^>]*></canvas>\n?',
+        "",
+        html,
+        count=1,
+    )
+    if canvas_count != 1:
+        raise RuntimeError("Failed to strip #bg-pipeline canvas from web/index.html")
 
     css_hash = _csp_sha256(css)
     js_hash = _csp_sha256(js_bundle)

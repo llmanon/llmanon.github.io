@@ -470,7 +470,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             src_bytes = SRC_LLMANON.read_bytes()
             self.assertEqual(py1.read_bytes(), src_bytes)
 
-            # Standalone llmanon-local.html: self-contained, strict SHA-256 CSP, zero unsafe-inline
+            # Standalone llmanon-local.html: self-contained, animation-free, strict SHA-256 CSP
             local_html = html1.read_text(encoding="utf-8")
             self.assertNotIn("styles.css", local_html)
             self.assertNotIn('src="engine.js"', local_html)
@@ -478,6 +478,30 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             self.assertNotIn('href="assets/favicon.svg"', local_html)
             self.assertNotIn('src="assets/favicon.svg"', local_html)
             self.assertNotIn("unsafe-inline", local_html)
+            self.assertNotIn("<canvas", local_html)
+            self.assertNotIn("bg-pipeline", local_html)
+            self.assertNotIn("data-bg-anim", local_html)
+            self.assertNotIn("initBackgroundPipeline", local_html)
+            self.assertNotIn("drawVerticalPipeline", local_html)
+            self.assertNotIn("buildUniformCircuit", local_html)
+            for ui_token in (
+                "Exclusions: 0",
+                "Import file",
+                "Manual",
+                "Scroll",
+                "Diff",
+                "Reset RAM",
+                "Deanonymize",
+                "Anonymize",
+                "0 variables in memory",
+                "Download output",
+                "Copy output",
+                "Local Only",
+                "Disclaimer",
+                "User Guide",
+                "Offline bundle",
+            ):
+                self.assertIn(ui_token, local_html)
             self.assertIn("default-src 'none'", local_html)
             self.assertIn("connect-src 'none'", local_html)
             self.assertIn("base-uri 'none'", local_html)
