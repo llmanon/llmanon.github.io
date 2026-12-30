@@ -6,7 +6,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>llmanon — RAM-only Console</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="styles.css">
   <script defer src="engine.js"></script>
   <script defer src="app.js"></script>
@@ -15,84 +15,13 @@
   <div class="app-shell">
     <header class="topbar">
       <div class="brand-group">
-        <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22">
+        <span class="brand-prompt" aria-hidden="true">&gt;</span>
         <h1 class="brand-title">llmanon</h1>
-
-        <div class="popover-wrap" data-popover-wrap>
-          <button
-            id="privacy-info-btn"
-            type="button"
-            class="pill pill-ram pill-info-trigger"
-            aria-expanded="false"
-            aria-controls="privacy-popover"
-            data-popover-trigger
-          >
-            <span class="status-dot" aria-hidden="true"></span>
-            <span>Local Only · No Data Upload</span>
-            <span class="info-circle" aria-hidden="true">i</span>
-          </button>
-          <div id="privacy-popover" class="info-popover" role="region" aria-label="Privacy and RAM-only details">
-            <p class="info-popover-title">100% Local · RAM-Only Architecture</p>
-            <ul class="info-popover-list">
-              <li><strong>RAM-only execution:</strong> all anonymization, deanonymization, and file reads run strictly in volatile memory.</li>
-              <li><strong>Zero data upload:</strong> nothing is ever uploaded or shared with the author, GitHub, or any third party (enforced by a strict zero-network CSP).</li>
-              <li><strong>Nothing saved in your browser:</strong> no cookies and no browser persistence — refreshing (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes everything immediately.</li>
-              <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) to run locally with no internet connection at all.</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="popover-wrap" data-popover-wrap>
-          <button
-            id="guide-info-btn"
-            type="button"
-            class="pill pill-guide pill-info-trigger"
-            aria-expanded="false"
-            aria-controls="guide-popover"
-            data-popover-trigger
-          >
-            <span>User Guide</span>
-            <span class="info-circle info-circle-muted" aria-hidden="true">?</span>
-          </button>
-          <div id="guide-popover" class="info-popover info-popover-wide" role="region" aria-label="User guide">
-            <p class="info-popover-title info-popover-title-neutral">How to use llmanon</p>
-            <ul class="info-popover-list">
-              <li><strong>Anonymize / Deanonymize:</strong> paste text or drop a file into <strong>INPUT</strong>, then click <strong>Anonymize →</strong> (<code>Ctrl+Enter</code>) or <strong>← Deanonymize</strong> (<code>Ctrl+Shift+Enter</code>).</li>
-              <li><strong>Interactive highlights (INPUT):</strong> click a <strong>red / yellow</strong> highlight to exclude or restore a value for this session; click a <strong>blue</strong> highlight to undo a manual mask.</li>
-              <li><strong>Manual masking:</strong> select any text in <strong>INPUT</strong> and click <strong>Manual</strong> to replace it with <code>@@MASKED_N@@</code>.</li>
-              <li><strong>Local file import &amp; export:</strong> drag &amp; drop a <code>.log</code>, <code>.yaml</code>, <code>.env</code>, or <code>.json</code> file into <strong>INPUT</strong> (or click <strong>Import file</strong>) — read locally in RAM only. Use <strong>Copy output</strong> or <strong>Download output</strong> to save the result.</li>
-              <li><strong>Token compatibility &amp; reset:</strong> tokens match <code>src/llmanon.py</code> (<code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code>). Reloading (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</li>
-            </ul>
-          </div>
-        </div>
-
-        <div class="popover-wrap" data-popover-wrap>
-          <button
-            id="disclaimer-info-btn"
-            type="button"
-            class="pill pill-disclaimer pill-info-trigger"
-            aria-expanded="false"
-            aria-controls="disclaimer-popover"
-            data-popover-trigger
-          >
-            <span>Disclaimer</span>
-            <span class="info-circle info-circle-warn" aria-hidden="true">!</span>
-          </button>
-          <div id="disclaimer-popover" class="info-popover" role="region" aria-label="Disclaimer">
-            <p class="info-popover-title info-popover-title-warn">Use With Caution — No Liability</p>
-            <ul class="info-popover-list">
-              <li><strong>Best-effort detection:</strong> automated rules cannot guarantee 100% coverage; uncommon, custom, or obfuscated secret formats may slip through.</li>
-              <li><strong>Always review OUTPUT manually:</strong> carefully inspect the anonymized result before pasting or sending it to any LLM or third party.</li>
-              <li><strong>Mask missed items manually:</strong> select any remaining sensitive text in <strong>INPUT</strong> and click <strong>Manual</strong> (<code>@@MASKED_N@@</code>).</li>
-              <li><strong>Provided "as is":</strong> the authors disclaim all responsibility and liability for any accidental data disclosure or loss resulting from use of this tool.</li>
-            </ul>
-          </div>
-        </div>
       </div>
 
       <div class="topbar-actions">
         <a
-          class="btn btn-ghost btn-sm"
+          class="pill-btn pill-btn-sm pill-btn-ghost"
           href="https://github.com/llmanon/llmanon.github.io/releases/latest"
           target="_blank"
           rel="noopener noreferrer"
@@ -103,7 +32,7 @@
         <button
           id="exclusions-btn"
           type="button"
-          class="pill pill-interactive"
+          class="pill-btn pill-btn-sm"
           aria-haspopup="dialog"
           aria-controls="exclusions-dialog"
         >
@@ -127,7 +56,7 @@
               class="is-hidden"
               accept=".log,.yaml,.yml,.env,.json,.txt,.cfg,.conf,.ini,.toml,.xml,.csv,.md,.py,.sh,.ps1,.tf,.hcl,.sql,text/*"
             >
-            <button id="btn-import" type="button" class="btn btn-sm" title="Load a local text/config file into RAM (zero upload)">
+            <button id="btn-import" type="button" class="pill-btn pill-btn-sm" title="Load a local text/config file into RAM (zero upload)">
               Import file
             </button>
           </div>
@@ -151,23 +80,23 @@
 
       <section class="control-bar" aria-label="Anonymization controls">
         <div class="control-group">
-          <button id="btn-manual" type="button" class="btn" title="Mask current selection as @@MASKED_N@@">
+          <button id="btn-manual" type="button" class="pill-btn" title="Mask current selection as @@MASKED_N@@">
             Manual
           </button>
-          <button id="btn-scroll" type="button" class="btn is-active" aria-pressed="true" title="Synchronize INPUT / OUTPUT scrolling">
+          <button id="btn-scroll" type="button" class="pill-btn is-active" aria-pressed="true" title="Synchronize INPUT / OUTPUT scrolling">
             Scroll
           </button>
-          <button id="btn-diff" type="button" class="btn is-active" aria-pressed="true" title="Show or hide highlights">
+          <button id="btn-diff" type="button" class="pill-btn is-active" aria-pressed="true" title="Show or hide highlights">
             Diff
           </button>
         </div>
 
         <div class="control-group control-group-right">
-          <div class="popover-wrap popover-up" data-popover-wrap>
+          <div class="popover-wrap popover-up popover-align-right" data-popover-wrap>
             <button
               id="status-counter"
               type="button"
-              class="status-trigger"
+              class="pill-btn pill-btn-status"
               aria-live="polite"
               aria-expanded="false"
               aria-controls="status-popover"
@@ -180,13 +109,13 @@
               <div id="status-breakdown" class="breakdown-line">No variables in memory yet.</div>
             </div>
           </div>
-          <button id="btn-reset" type="button" class="btn btn-danger" title="Wipe all RAM mappings, exclusions, and text panels">
+          <button id="btn-reset" type="button" class="pill-btn pill-btn-danger" title="Wipe all RAM mappings, exclusions, and text panels">
             Reset RAM
           </button>
-          <button id="btn-deanon" type="button" class="btn" title="Restore @@TYPE_N@@ tokens (Ctrl+Shift+Enter)">
+          <button id="btn-deanon" type="button" class="pill-btn" title="Restore @@TYPE_N@@ tokens (Ctrl+Shift+Enter)">
             ← Deanonymize
           </button>
-          <button id="btn-anon" type="button" class="btn btn-primary" title="Anonymize input (Ctrl+Enter)">
+          <button id="btn-anon" type="button" class="pill-btn pill-btn-primary" title="Anonymize input (Ctrl+Enter)">
             Anonymize →
           </button>
         </div>
@@ -199,10 +128,10 @@
             <span id="feedback-msg" class="feedback-text" aria-live="polite"></span>
           </div>
           <div class="panel-actions">
-            <button id="btn-download" type="button" class="btn btn-sm" title="Download output as a local file">
+            <button id="btn-download" type="button" class="pill-btn pill-btn-sm" title="Download output as a local file">
               Download output
             </button>
-            <button id="btn-copy" type="button" class="btn btn-sm">
+            <button id="btn-copy" type="button" class="pill-btn pill-btn-sm">
               Copy output
             </button>
           </div>
@@ -213,21 +142,94 @@
         </div>
       </section>
     </main>
+
+    <footer class="footer-bar" aria-label="Privacy, user guide, and disclaimer">
+      <div class="popover-wrap popover-up" data-popover-wrap>
+        <button
+          id="privacy-info-btn"
+          type="button"
+          class="pill-btn pill-btn-sm pill-footer-ram"
+          aria-expanded="false"
+          aria-controls="privacy-popover"
+          data-popover-trigger
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span>Local Only · No Data Upload</span>
+          <span class="info-circle" aria-hidden="true">i</span>
+        </button>
+        <div id="privacy-popover" class="info-popover" role="region" aria-label="Privacy and RAM-only details">
+          <p class="info-popover-title">100% Local · RAM-Only Architecture</p>
+          <ul class="info-popover-list">
+            <li><strong>RAM-only execution:</strong> all anonymization, deanonymization, and file reads run strictly in volatile memory.</li>
+            <li><strong>Zero data upload:</strong> nothing is ever uploaded or shared with the author, GitHub, or any third party (enforced by a strict zero-network CSP).</li>
+            <li><strong>Nothing saved in your browser:</strong> no cookies and no browser persistence — refreshing (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes everything immediately.</li>
+            <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) to run locally with no internet connection at all.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="popover-wrap popover-up" data-popover-wrap>
+        <button
+          id="guide-info-btn"
+          type="button"
+          class="pill-btn pill-btn-sm pill-footer-guide"
+          aria-expanded="false"
+          aria-controls="guide-popover"
+          data-popover-trigger
+        >
+          <span>User Guide</span>
+          <span class="info-circle info-circle-muted" aria-hidden="true">?</span>
+        </button>
+        <div id="guide-popover" class="info-popover info-popover-wide" role="region" aria-label="User guide">
+          <p class="info-popover-title info-popover-title-neutral">How to use llmanon</p>
+          <ul class="info-popover-list">
+            <li><strong>Anonymize / Deanonymize:</strong> paste text or drop a file into <strong>INPUT</strong>, then click <strong>Anonymize →</strong> (<code>Ctrl+Enter</code>) or <strong>← Deanonymize</strong> (<code>Ctrl+Shift+Enter</code>).</li>
+            <li><strong>Interactive highlights (INPUT):</strong> click a <strong>red / yellow</strong> highlight to exclude or restore a value for this session; click a <strong>blue</strong> highlight to undo a manual mask.</li>
+            <li><strong>Manual masking:</strong> select any text in <strong>INPUT</strong> and click <strong>Manual</strong> to replace it with <code>@@MASKED_N@@</code>.</li>
+            <li><strong>Local file import &amp; export:</strong> drag &amp; drop a <code>.log</code>, <code>.yaml</code>, <code>.env</code>, or <code>.json</code> file into <strong>INPUT</strong> (or click <strong>Import file</strong>) — read locally in RAM only. Use <strong>Copy output</strong> or <strong>Download output</strong> to save the result.</li>
+            <li><strong>Token compatibility &amp; reset:</strong> tokens match <code>src/llmanon.py</code> (<code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code>). Reloading (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="popover-wrap popover-up" data-popover-wrap>
+        <button
+          id="disclaimer-info-btn"
+          type="button"
+          class="pill-btn pill-btn-sm pill-footer-warn"
+          aria-expanded="false"
+          aria-controls="disclaimer-popover"
+          data-popover-trigger
+        >
+          <span>Disclaimer</span>
+          <span class="info-circle info-circle-warn" aria-hidden="true">!</span>
+        </button>
+        <div id="disclaimer-popover" class="info-popover" role="region" aria-label="Disclaimer">
+          <p class="info-popover-title info-popover-title-warn">Use With Caution — No Liability</p>
+          <ul class="info-popover-list">
+            <li><strong>Best-effort detection:</strong> automated rules cannot guarantee 100% coverage; uncommon, custom, or obfuscated secret formats may slip through.</li>
+            <li><strong>Always review OUTPUT manually:</strong> carefully inspect the anonymized result before pasting or sending it to any LLM or third party.</li>
+            <li><strong>Mask missed items manually:</strong> select any remaining sensitive text in <strong>INPUT</strong> and click <strong>Manual</strong> (<code>@@MASKED_N@@</code>).</li>
+            <li><strong>Provided "as is":</strong> the authors disclaim all responsibility and liability for any accidental data disclosure or loss resulting from use of this tool.</li>
+          </ul>
+        </div>
+      </div>
+    </footer>
   </div>
 
   <dialog id="exclusions-dialog" class="modal" aria-labelledby="exclusions-title">
     <div class="modal-card">
       <div class="modal-header">
         <h2 id="exclusions-title" class="modal-title">Session exclusions (RAM)</h2>
-        <button id="btn-close-excl" type="button" class="btn btn-sm btn-ghost" aria-label="Close">Close</button>
+        <button id="btn-close-excl" type="button" class="pill-btn pill-btn-sm pill-btn-ghost" aria-label="Close">Close</button>
       </div>
       <div class="modal-body">
         <p id="exclusions-empty" class="modal-empty">No active exclusions in this session.</p>
         <ul id="exclusions-list" class="exclusions-list"></ul>
       </div>
       <div class="modal-footer">
-        <button id="btn-clear-excl" type="button" class="btn btn-sm">Restore all</button>
-        <button id="btn-done-excl" type="button" class="btn btn-sm btn-primary">Done</button>
+        <button id="btn-clear-excl" type="button" class="pill-btn pill-btn-sm">Restore all</button>
+        <button id="btn-done-excl" type="button" class="pill-btn pill-btn-sm pill-btn-primary">Done</button>
       </div>
     </div>
   </dialog>

@@ -124,3 +124,15 @@ Log of architectural decisions maintained across validated milestones.
   - Add `Copied!` 1.5 s confirmation state on **Copy output**, RAM-only local file import via drag-and-drop / **Import file** (`FileReader`, 5 MB safety cap, zero upload), and **Download output** via ephemeral `Blob` URLs (`URL.revokeObjectURL`).
   - Extend `scripts/build_offline_bundle.py` and `.github/workflows/release.yml` to build and publish a deterministic single-file `llmanon-local.html` alongside `llmanon-offline.zip`, `llmanon.py`, and `SHA256SUMS`. Inline CSS and JS in `llmanon-local.html` are authorized strictly via computed CSP `'sha256-...'` hashes (still zero `'unsafe-inline'`, `default-src 'none'`, `connect-src 'none'`).
 - **Consequences**: Zero-install offline execution in any browser while maintaining strict RAM-only and zero-leak CSP guarantees.
+
+---
+
+## ADR-011 — Minimalist Matte-Black Windows Console Redesign & `web/assets/favicon.svg`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Consolidating added controls and info badges into a unified, distraction-free modern Windows Terminal aesthetic improves readability and visual hierarchy without changing any security or functional behavior.
+- **Decision**:
+  - Adopt a neutral matte-black palette (`#0a0a0a` background, `#111111` panels, `#262626` borders, `#f2f2f2` / `#8a8a8a` typography) with monospace terminal identity and restrained functional accents only.
+  - Replace the shield favicon with a minimalist matte-black `>` prompt icon at `web/assets/favicon.svg` (inlined as a data URI into `llmanon-local.html`).
+  - Keep a minimalist 1-line header (`> llmanon` on the left; `Offline bundle` + `Exclusions: N` on the right), a unified 1-line pill control bar (`Manual`, `Scroll`, `Diff`, memory counter popover, `Reset RAM`, `← Deanonymize`, `Anonymize →`), aligned `Download output` / `Copy output` on the `OUTPUT` header, and move `Local Only · No Data Upload`, `User Guide`, and `Disclaimer` into a 1-line bottom footer bar with upward-opening popovers (`bottom: calc(100% + 10px)`).
+- **Consequences**: Clean, cohesive console interface with zero clipped popovers and full parity with `llmanon-local.html`.

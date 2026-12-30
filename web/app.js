@@ -152,7 +152,7 @@
 
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn btn-sm";
+      btn.className = "pill-btn pill-btn-sm";
       btn.textContent = "Restore";
       btn.addEventListener("click", () => {
         engine.removeExclusion(value);

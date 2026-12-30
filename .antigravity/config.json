@@ -118,7 +118,7 @@
           "web/styles.css",
           "web/engine.js",
           "web/app.js",
-          "web/favicon.svg",
+          "web/assets/favicon.svg",
           ".github/workflows/pages.yml"
         ]
       },

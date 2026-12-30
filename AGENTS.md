@@ -52,11 +52,12 @@ Goal: structure and maintain the **RAM-only** web console (GitHub Pages) and the
 ├── tests/
 │   └── test_rules.py                # Python rules + JS parity + RAM-only/CSP audit + bundle tests
 └── web/
-    ├── index.html                   # Matte dark RAM-only web console, strict CSP, Releases link
-    ├── styles.css                   # Matte dark theme with local system fonts only
+    ├── assets/
+    │   └── favicon.svg              # Minimalist matte-black ">" console favicon ('self')
+    ├── index.html                   # Minimalist matte-black RAM-only console, strict CSP
+    ├── styles.css                   # Windows Terminal matte-black theme (local fonts only)
     ├── engine.js                    # RAM-only engine aligned with src/llmanon.py
-    ├── app.js                       # RAM-only UI controller (zero inline, zero storage/network)
-    └── favicon.svg                  # Self-hosted local icon
+    └── app.js                       # RAM-only UI controller (zero inline, zero storage/network)
 ```
 
 ---
