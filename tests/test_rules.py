@@ -318,18 +318,21 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline direct ZIP link, discreet Code Source link, title, favicon & key UI labels present
+        # Offline direct ZIP link, discreet Source Code link, title, favicon & key UI labels present
         self.assertIn("<title>llmanon > Code Sanitizer</title>", html)
         self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-offline.zip", html)
         self.assertIn('href="https://github.com/llmanon/llmanon.github.io"', html)
         self.assertNotIn("source-popover", html)
+        self.assertNotIn("Code Source", html)
         self.assertIn('href="assets/favicon.svg"', html)
         self.assertTrue((WEB_DIR / "assets" / "favicon.svg").is_file())
         self.assertIn("Local Only", html)
         self.assertIn("Disclaimer", html)
         self.assertIn("User Guide", html)
         self.assertIn("Offline bundle", html)
-        self.assertIn("Code Source", html)
+        self.assertIn("info-circle-yellow", html)
+        self.assertIn("Source Code", html)
+        self.assertIn("info-circle-source", html)
         self.assertIn("Import file", html)
         self.assertIn("Download output", html)
 
@@ -517,11 +520,12 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 "Disclaimer",
                 "User Guide",
                 "Offline bundle",
-                "Code Source",
+                "Source Code",
                 "releases/latest/download/llmanon-offline.zip",
             ):
                 self.assertIn(ui_token, local_html)
             self.assertNotIn("source-popover", local_html)
+            self.assertNotIn("Code Source", local_html)
             self.assertIn("default-src 'none'", local_html)
             self.assertIn("connect-src 'none'", local_html)
             self.assertIn("base-uri 'none'", local_html)
@@ -555,7 +559,12 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             with zipfile.ZipFile(zip1, "r") as zf:
                 self.assertEqual(set(zf.namelist()), expected_entries)
                 self.assertEqual(zf.read("llmanon/llmanon.py"), src_bytes)
-                self.assertEqual(zf.read("llmanon/llmanon-local.html"), html1.read_bytes())
+                zip_html_bytes = zf.read("llmanon/llmanon-local.html")
+                self.assertEqual(zip_html_bytes, html1.read_bytes())
+                zip_html_text = zip_html_bytes.decode("utf-8")
+                self.assertIn('<canvas id="bg-pipeline"', zip_html_text)
+                self.assertIn(f"style-src '{css_hash}'", zip_html_text)
+                self.assertIn(f"script-src '{js_hash}'", zip_html_text)
 
                 # Windows launcher (CRLF + Python detection + winget prompt + manual fallback)
                 bat_raw = zf.read("llmanon/llmanon-win.bat")
@@ -601,6 +610,19 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                     "SHA256SUMS",
                 ):
                     self.assertIn(needle, readme_text)
+
+    def test_offline_bundle_cli_entrypoint_writes_real_zip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = BUNDLE_MOD.main(["--output-dir", tmp])
+            self.assertEqual(rc, 0)
+            out_dir = Path(tmp)
+            zip_file = out_dir / "llmanon-offline.zip"
+            html_file = out_dir / "llmanon-local.html"
+            self.assertTrue(zip_file.is_file())
+            self.assertTrue(html_file.is_file())
+            with zipfile.ZipFile(zip_file, "r") as zf:
+                self.assertIn("llmanon/llmanon-local.html", zf.namelist())
+                self.assertEqual(zf.read("llmanon/llmanon-local.html"), html_file.read_bytes())
 
 
 if __name__ == "__main__":

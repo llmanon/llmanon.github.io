@@ -246,11 +246,11 @@ Log of architectural decisions maintained across validated milestones.
 
 ---
 
-## ADR-021 — Clean Direct `Code Source` Link & `llmanon-local.html` Included Inside `llmanon-offline.zip`
+## ADR-021 — Clean Direct `Source Code` Link, Uniform Footer Icons & `llmanon-local.html` Inside `llmanon-offline.zip`
 - **Date**: 2026-12-30
 - **Status**: Accepted
-- **Context**: Duplicating offline download links inside a `Code Source` popover added redundant UI next to `Offline bundle`, and users downloading `llmanon-offline.zip` expect the standalone animated `llmanon-local.html` to be included directly inside the archive alongside the Python launchers.
+- **Context**: Duplicating offline download links inside a `Source Code` popover added redundant UI next to `Offline bundle`, and users downloading `llmanon-offline.zip` expect the standalone animated `llmanon-local.html` to be included directly inside the archive alongside the Python launchers.
 - **Decision**:
-  - Replace the `Code Source` download popover/modal with a single discreet direct link pill to the GitHub repository (zero redundant download menu).
-  - Bundle `llmanon-local.html` (with `#bg-pipeline` animation preserved and exact SHA-256 CSP hashes) inside `llmanon-offline.zip` (`llmanon/llmanon-local.html`) as well as publishing it as a direct Release asset, while keeping `src/llmanon.py` strictly static.
-- **Consequences**: Single complete offline archive (`llmanon-local.html` + `llmanon.py` + `llmanon-win.bat` + `llmanon-lin.sh` + `README.txt`) and cleaner footer UX.
+  - Replace the download popover/modal with a discreet direct `Source Code </>` pill linking to the GitHub repository, and add a matching `↓` icon badge on `Offline bundle` (direct `.zip` download) across web, `llmanon-local.html`, and `src/llmanon.py`.
+  - Bundle `llmanon-local.html` (with `#bg-pipeline` animation preserved and exact SHA-256 CSP hashes) inside `llmanon-offline.zip` (`llmanon/llmanon-local.html`) as well as publishing it as a direct Release asset, verified via `cmp` in CI/Release and real ZIP extraction in `tests/test_rules.py`, while keeping `src/llmanon.py` strictly static.
+- **Consequences**: Single complete offline archive (`llmanon-local.html` + `llmanon.py` + `llmanon-win.bat` + `llmanon-lin.sh` + `README.txt`), uniform English footer pills with matching icons, and enforced ZIP parity in CI/Release.
