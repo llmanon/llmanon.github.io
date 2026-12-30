@@ -1,34 +1,34 @@
-# Anon / De-anon LLM — RAM only
+# LLM Anonymizer / Deanonymizer — RAM only
 
-Utilitaire local en Python / Tkinter pour anonymiser les données sensibles (secrets, tokens, DSN, IP, emails, domaines) avant envoi à un LLM, puis réhydrater la réponse en mémoire vive (**RAM uniquement**, aucun fichier écrit sur disque).
+Local Python / Tkinter utility to anonymize sensitive data (secrets, tokens, DSNs, IPs, emails, domains) before sending text to an LLM, then rehydrate the response strictly in memory (**RAM only**, zero files written to disk).
 
 ---
 
-## 1. Installation sur un nouveau poste (PowerShell)
+## 1. Installation on a New Machine (PowerShell)
 
-### Vérifier Python et Tkinter
+### Verify Python and Tkinter
 
 ```powershell
 python --version
 python -m tkinter
 ```
 
-Une petite fenêtre test doit s'ouvrir. Si `python` n'est pas reconnu ou si Tkinter manque, installez Python 3.12 via `winget` :
+A small test window should open. If `python` is not recognized or Tkinter is missing, install Python 3.12 via `winget`:
 
 ```powershell
 winget install -e --id Python.Python.3.12
 ```
 
-### Placer le script
+### Place the Script
 
 ```powershell
 New-Item -ItemType Directory -Path "$env:USERPROFILE\Tools\anon-llm" -Force | Out-Null
-# Copiez llmanon.py dans ce dossier
+# Copy llmanon.py into this folder
 ```
 
-Aucune dépendance externe n'est requise (bibliothèque standard uniquement : `ctypes`, `re`, `tkinter`).
+No third-party dependencies are required (Python standard library only: `ctypes`, `re`, `tkinter`).
 
-### Lancer en ligne de commande
+### Launch from the Command Line
 
 ```powershell
 python "$env:USERPROFILE\Tools\anon-llm\llmanon.py"
@@ -36,9 +36,9 @@ python "$env:USERPROFILE\Tools\anon-llm\llmanon.py"
 
 ---
 
-## 2. Créer un raccourci Windows
+## 2. Create a Windows Shortcut
 
-Pour lancer l'application sans laisser une fenêtre PowerShell/CMD ouverte en arrière-plan, utilisez `pythonw.exe` :
+To launch the application without keeping a PowerShell/CMD window open in the background, use `pythonw.exe`:
 
 ```powershell
 $target   = (Get-Command pythonw.exe -ErrorAction Stop).Source
@@ -52,64 +52,65 @@ $lnk.TargetPath       = $target
 $lnk.Arguments        = "`"$script`""
 $lnk.WorkingDirectory = $workDir
 $lnk.WindowStyle      = 7
-$lnk.Description      = "Anonymiseur / Désanonymiseur LLM (RAM only)"
+$lnk.Description      = "LLM Anonymizer / Deanonymizer (RAM only)"
 $lnk.Save()
 ```
 
 ---
 
-## 3. Fonctionnement du script
+## 3. How It Works
 
-### Pipeline d'anonymisation (`do_anon`)
+### Anonymization Pipeline (`do_anon`)
 
-1. **Protection des jetons existants** : les motifs `@@TYPE_N@@` déjà présents (y compris les jetons manuels) sont remplacés temporairement par des marqueurs `__KEEP_PROT_i__` pour éviter toute double anonymisation.
-2. **Passage séquentiel des règles (`RULES`)**, du plus spécifique au plus générique :
-   * Clés privées multi-lignes (`PRIVATE_KEY`)
-   * DSN / URI avec identifiants (`CREDENTIAL_URI`, avec séparation `rsplit("@", 1)` pour tolérer un `@` dans le mot de passe)
-   * Clés d'accès cloud / Git (`ACCESS_KEY`)
-   * En-têtes Bearer et JWT (`TOKEN`)
-   * Paires clé/valeur sensibles (`SECRET`)
-   * Comptes robots (`ROBOT_USER`)
-   * Adresses IPv6 et IPv4 (`IPV6`, `IPV4`)
-   * Emails (`EMAIL`)
-   * Domaines (`DOMAIN`), filtrés par allowlists publiques, noms de fichiers techniques, préfixes Python et extensions ignorées.
-3. **Restauration des jetons protégés** et mise à jour des surlignages **ENTRÉE / SORTIE**.
+1. **Existing token protection**: `@@TYPE_N@@` patterns already present (including manual tokens) are temporarily replaced with `__KEEP_PROT_i__` placeholders to prevent double anonymization.
+2. **Sequential rule passes (`RULES`)**, ordered from most specific to most generic:
+   * Multi-line private keys (`PRIVATE_KEY`)
+   * DSNs / URIs with credentials (`CREDENTIAL_URI`, with `rsplit("@", 1)` to tolerate `@` inside passwords)
+   * URL hosts (`URL`, filtered by public domain allowlist)
+   * Cloud / Git access keys (`ACCESS_KEY`)
+   * Bearer headers and JWTs (`TOKEN`)
+   * Sensitive key/value pairs (`SECRET`)
+   * Robot accounts (`ROBOT_USER`)
+   * IPv6 and IPv4 addresses (`IPV6`, `IPV4`)
+   * Email addresses (`EMAIL`)
+   * Domains (`DOMAIN`), filtered by public allowlists, technical filenames, Python module prefixes, and ignored extensions.
+3. **Protected token restoration** and highlight refresh on **INPUT / OUTPUT**.
 
-### Pipeline de désanonymisation (`do_deanon`)
+### Deanonymization Pipeline (`do_deanon`)
 
-* Construit une table de correspondance depuis `to_orig` (en tolérant l'encadrement Markdown `` ` `` ou `**`, ainsi que certaines variantes `__...__`).
-* Effectue le remplacement en un seul passage via une regex combinée pour limiter les collisions sur des jetons collés.
+* Builds a lookup table from `to_orig` (tolerating Markdown wrappers `` ` `` or `**`, as well as `__...__` and bare variants).
+* Performs a single-pass replacement with a combined regex to prevent collisions on adjacent tokens.
 
-### Gestion mémoire (RAM only)
+### Memory Management (RAM only)
 
-* `to_token` / `to_orig` : dictionnaires bidirectionnels valeur ↔ jeton.
-* `manual_tokens` : ensemble des jetons créés manuellement (surlignés en bleu).
-* `session_allowlist` : exclusions ponctuelles de la session courante.
-* `Reset RAM` : vide mappings, exclusions, compteurs et surlignages.
+* `to_token` / `to_orig`: bidirectional value ↔ token dictionaries.
+* `manual_tokens`: set of manually created tokens (highlighted in blue).
+* `session_allowlist`: temporary exclusions for the current session.
+* `Reset RAM`: clears mappings, exclusions, counters, and highlights.
 
 ---
 
-## 4. Interface et fonctions
+## 4. Interface and Controls
 
-### Zone supérieure
+### Top Area
 
-* **ENTRÉE** : texte brut à anonymiser ou réponse LLM contenant des jetons `@@TYPE_N@@`.
-* **Badge `Exclusions : N`** (en haut à droite) : ouvre la fenêtre de gestion des exclusions de session pour réintégrer des éléments en lot.
+* **INPUT**: raw text to anonymize or LLM response containing `@@TYPE_N@@` tokens.
+* **`Exclusions: N` badge** (top right): opens the session exclusions window to restore excluded items in bulk.
 
-### Barre de contrôles
+### Control Bar
 
-* **Gauche** :
-  * **`Manuel`** : remplace la sélection courante dans **ENTRÉE** par un jeton `@@MASKED_N@@` (ou le label configuré via `MANUAL_TOKEN_LABEL`) et relance l'anonymisation.
-  * **`Scroll`** : active/désactive la synchronisation verticale entre **ENTRÉE** et **SORTIE**.
-  * **`Diff`** : affiche/masque les surlignages.
-* **Droite** :
-  * **`X variables en mémoire`** : compteur compact du mapping actif.
-  * **`Reset RAM`** : purge complète de la session en mémoire.
-  * **`← Désanonymiser`** : réhydrate les jetons présents dans **ENTRÉE** vers **SORTIE**.
-  * **`Anonymiser →`** : produit la version anonymisée dans **SORTIE**.
+* **Left**:
+  * **`Manual`**: replaces the current selection in **INPUT** with a `@@MASKED_N@@` token (or the label configured via `MANUAL_TOKEN_LABEL`) and re-runs anonymization.
+  * **`Scroll`**: toggles vertical scroll synchronization between **INPUT** and **OUTPUT**.
+  * **`Diff`**: toggles visual highlights.
+* **Right**:
+  * **`X variables in memory`**: compact counter of active mappings.
+  * **`Reset RAM`**: full wipe of the in-memory session.
+  * **`← Deanonymize`**: restores tokens found in **INPUT** into **OUTPUT**.
+  * **`Anonymize →`**: produces the anonymized output in **OUTPUT**.
 
-### Interactions directes
+### Direct Interactions
 
-* **Clic sur surlignage rouge / jaune (ENTRÉE)** : bascule l'élément dans `session_allowlist` (exclusion / réintégration) et recalcul immédiat.
-* **Clic sur surlignage bleu (ENTRÉE)** : annule le jeton manuel et restaure le texte d'origine.
-* **Bouton `Copier sortie`** (incrusté en bas à droite de **SORTIE**) : copie le résultat nettoyé dans le presse-papiers.
+* **Click red / yellow highlight (INPUT)**: toggles the item in `session_allowlist` (exclude / restore) and recalculates immediately.
+* **Click blue highlight (INPUT)**: undoes the manual token and restores the original text.
+* **`Copy output` button** (docked bottom-right of **OUTPUT**): copies the cleaned output to the clipboard.

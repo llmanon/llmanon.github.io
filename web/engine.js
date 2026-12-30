@@ -190,7 +190,7 @@
     "none",
   ];
 
-  // Ordre identique à src/llmanon.py : du plus spécifique au plus générique
+  // Ordered identically to src/llmanon.py: from most specific to most generic
   const RULES = [
     {
       label: "PRIVATE_KEY",
@@ -490,7 +490,7 @@
 
       text = protectTokens(text);
 
-      // Remplacements manuels en priorité
+      // Apply manual replacements first
       const manualEntries = Array.from(this.manualItems.entries()).sort(
         (a, b) => b[0].length - a[0].length
       );

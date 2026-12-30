@@ -1,82 +1,83 @@
-# AGENTS.md — Gouvernance & Mémoire Projet `llmanon`
+# AGENTS.md — Project Governance & Memory (`llmanon`)
 
-Dépôt : `github.com/llmanon/llmanon.github.io`  
-Objectif : structurer et maintenir la console web **RAM-only** (GitHub Pages) et le **pack hors-ligne** autour de `src/llmanon.py`, en mode **100 % DevOps / IaC**, étape par étape.
+Repository: `github.com/llmanon/llmanon.github.io`  
+Goal: structure and maintain the **RAM-only** web console (GitHub Pages) and the **offline bundle** around `src/llmanon.py`, in **100% DevOps / IaC** mode, step by step.
 
 ---
 
-## 1. Règles non négociables (Invariants)
+## 1. Non-Negotiable Rules (Invariants)
 
-1. **Mémoire & gouvernance à jour** : maintenir `AGENTS.md`, `.antigravity/config.json` et `.antigravity/DECISIONS.md` à chaque étape validée.
-2. **Compatibilité existante préservée** : garder `src/llmanon.py` et `src/preview.jpg` pleinement fonctionnels sans régression.
-3. **RAM-only strict (web & desktop)** :
-   - Aucune persistance disque ou navigateur : interdiction stricte de `localStorage`, `sessionStorage`, `IndexedDB`, `document.cookie`, Cache API / Service Worker persistant.
-   - Aucun appel réseau sortant depuis l'application : interdiction stricte de `fetch`, `XMLHttpRequest`, `navigator.sendBeacon`, `WebSocket`, `EventSource`, ni ressources externes (CDN, polices distantes, analytics).
-   - `F5` (rechargement) ou clic sur `Reset RAM` purge intégralement mappings, compteurs, exclusions de session, surlignages et champs texte.
-4. **Zéro-fuite & CSP stricte** :
-   - Politique CSP minimale imposée dans `web/index.html` :
+1. **Governance & memory kept up to date**: maintain `AGENTS.md`, `.antigravity/config.json`, and `.antigravity/DECISIONS.md` after every validated change.
+2. **Preserve existing functionality**: keep `src/llmanon.py` and `src/preview.jpg` fully functional with zero regressions.
+3. **Strict RAM-only (web & desktop)**:
+   - Zero disk or browser persistence: strict prohibition of `localStorage`, `sessionStorage`, `IndexedDB`, `document.cookie`, and Cache API / persistent Service Workers.
+   - Zero outbound network calls from the app: strict prohibition of `fetch`, `XMLHttpRequest`, `navigator.sendBeacon`, `WebSocket`, `EventSource`, and external assets (CDNs, remote fonts, analytics).
+   - Pressing `F5` (reload) or clicking `Reset RAM` completely wipes mappings, counters, session exclusions, highlights, and text panels.
+4. **Zero-leak & strict CSP**:
+   - Required minimum CSP policy in `web/index.html`:
      `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`
-   - Aucun script inline, aucun style inline (`'unsafe-inline'` interdit), aucun tracker, aucune télémétrie.
-5. **Zéro secret / donnée client** :
-   - Aucun nom réel, domaine interne, IP réelle, identifiant ou token réel dans le dépôt, les fixtures, la documentation ou les tests.
-   - Utiliser exclusivement des valeurs synthétiques ou réservées RFC (`example.com`, `exemple.fr`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, `2001:db8::/32`, faux jetons générés).
-6. **Parité du format de jetons avec `src/llmanon.py`** :
-   - Jetons automatiques : `@@TYPE_N@@` (ex. `@@PRIVATE_KEY_1@@`, `@@CRED_USER_1@@`, `@@PASSWORD_1@@`, `@@HOST_1@@`, `@@ACCESS_KEY_1@@`, `@@TOKEN_1@@`, `@@SECRET_1@@`, `@@ROBOT_USER_1@@`, `@@IPV6_1@@`, `@@IPV4_1@@`, `@@EMAIL_1@@`, `@@DOMAIN_1@@`, `@@DOMAIN_SUFFIX_1@@`).
-   - Jetons manuels : `@@MASKED_N@@` (`MANUAL_TOKEN_LABEL = "MASKED"`).
-   - Masquage partiel des domaines : `PARTIAL_DOMAIN_KEEP_LABELS = 2` (ex. `svc.apps.@@DOMAIN_SUFFIX_1@@`).
-   - Désanonymisation tolérante aux encadrements Markdown (`` `...` ``, `**...**`), `__BARE__` et formes nues (`len >= 6`).
+   - Zero inline scripts, zero inline styles (`'unsafe-inline'` forbidden), zero trackers, zero telemetry.
+5. **Zero secrets / client data**:
+   - No real names, internal domains, real IPs, credentials, or real tokens anywhere in the repo, fixtures, docs, or tests.
+   - Use strictly synthetic or RFC-reserved values (`example.com`, `exemple.fr`, `192.0.2.x`, `198.51.100.x`, `203.0.113.x`, `2001:db8::/32`, generated dummy tokens).
+6. **Token format parity with `src/llmanon.py`**:
+   - Automatic tokens: `@@TYPE_N@@` (e.g. `@@PRIVATE_KEY_1@@`, `@@CRED_USER_1@@`, `@@PASSWORD_1@@`, `@@HOST_1@@`, `@@ACCESS_KEY_1@@`, `@@TOKEN_1@@`, `@@SECRET_1@@`, `@@ROBOT_USER_1@@`, `@@IPV6_1@@`, `@@IPV4_1@@`, `@@EMAIL_1@@`, `@@DOMAIN_1@@`, `@@DOMAIN_SUFFIX_1@@`).
+   - Manual tokens: `@@MASKED_N@@` (`MANUAL_TOKEN_LABEL = "MASKED"`).
+   - Partial domain masking: `PARTIAL_DOMAIN_KEEP_LABELS = 2` (e.g. `svc.apps.@@DOMAIN_SUFFIX_1@@`).
+   - Tolerant deanonymization for Markdown wrappers (`` `...` ``, `**...**`), `__BARE__`, and bare forms (`len >= 6`).
+7. **Project language**: 100% English across codebase, UI, documentation, launchers, tests, workflows, and governance files.
 
 ---
 
-## 2. Arborescence du dépôt (Étape 3 complète)
+## 2. Repository Layout
 
 ```text
 .
 ├── .antigravity/
-│   ├── config.json                  # Configuration machine de gouvernance et suivi d'étapes
-│   └── DECISIONS.md                 # Journal des décisions d'architecture (ADR)
+│   ├── config.json                  # Machine-readable governance & step tracking
+│   └── DECISIONS.md                 # Architecture Decision Records (ADR)
 ├── .github/workflows/
-│   ├── ci.yml                       # Tests Python/JS + audit statique RAM-only / CSP + build check
-│   ├── pages.yml                    # Déploiement GitHub Pages de web/
-│   └── release.yml                  # Packaging ergonomique et publication Release (tag v*.*.*)
+│   ├── ci.yml                       # Python/JS tests + RAM-only/CSP audit + bundle check
+│   ├── pages.yml                    # GitHub Pages deployment of web/
+│   └── release.yml                  # Ergonomic offline bundle & GitHub Release (tag v*.*.*)
 ├── .gitignore
-├── AGENTS.md                        # Ce fichier (règles et contrat opérationnel des agents)
-├── README.md                        # Point d'entrée court vers src/ et web/
+├── AGENTS.md                        # This file (operational contract for agents)
+├── README.md                        # Concise root entry point linking to src/ and web/
 ├── scripts/
-│   └── build_offline_bundle.py      # Générateur déterministe (llmanon-offline.zip, llmanon.py, SHA256SUMS)
+│   └── build_offline_bundle.py      # Deterministic builder (llmanon-offline.zip, llmanon.py, SHA256SUMS)
 ├── src/
-│   ├── README.md                    # Documentation complète de l'application locale
-│   ├── llmanon.py                   # Application desktop Python / Tkinter (source de vérité des règles)
-│   └── preview.jpg                  # Aperçu visuel existant
+│   ├── README.md                    # Desktop application documentation
+│   ├── llmanon.py                   # Python / Tkinter desktop app (source of truth for rules)
+│   └── preview.jpg                  # Existing visual preview
 ├── tests/
-│   └── test_rules.py                # Tests règles Python + parité JS + audit RAM-only/CSP + bundle
+│   └── test_rules.py                # Python rules + JS parity + RAM-only/CSP audit + bundle tests
 └── web/
-    ├── index.html                   # Console web sombre mate épurée, CSP stricte, lien release offline
-    ├── styles.css                   # Thème sombre mat sans police ni ressource externe
-    ├── engine.js                    # Moteur RAM-only aligné sur src/llmanon.py
-    ├── app.js                       # Contrôleur UI RAM-only (zéro inline, zéro stockage/réseau)
-    └── favicon.svg                  # Icône locale servie en 'self'
+    ├── index.html                   # Matte dark RAM-only web console, strict CSP, Releases link
+    ├── styles.css                   # Matte dark theme with local system fonts only
+    ├── engine.js                    # RAM-only engine aligned with src/llmanon.py
+    ├── app.js                       # RAM-only UI controller (zero inline, zero storage/network)
+    └── favicon.svg                  # Self-hosted local icon
 ```
 
 ---
 
-## 3. Règles d'exécution pour les agents
+## 3. Agent Execution Rules
 
-- **Travail incrémental validé** : valider chaque jalon structurant avec l'utilisateur et maintenir les fichiers de gouvernance à jour.
-- **Vérification systématique** : lancer `python -m unittest discover -s tests -p "test_*.py" -v` et vérifier `git status` après toute modification.
-- **Workflows GitHub Actions (IaC)** :
-  - Permissions minimales explicites (`permissions: contents: read`, élévation ciblée uniquement par job).
-  - Uniquement actions officielles GitHub (`actions/*`) et CLI `gh` préinstallée, sans dépendance tierce superflue.
-- **Conventions de tests & sécurité** :
-  - Toute évolution d'une règle dans `src/llmanon.py` doit être synchronisée dans `web/engine.js` et couverte par `tests/test_rules.py`.
-  - Tout ajout dans `web/` doit passer le contrôle statique RAM-only / CSP de `tests/test_rules.py`.
+- **Validated incremental delivery**: confirm each structural milestone with the user and keep governance files synchronized.
+- **Systematic verification**: run `python -m unittest discover -s tests -p "test_*.py" -v` and inspect `git status` after every change.
+- **GitHub Actions workflows (IaC)**:
+  - Explicit least-privilege permissions (`permissions: contents: read`, scoped elevation per job only).
+  - Official GitHub actions (`actions/*`) and preinstalled `gh` CLI only; avoid unnecessary third-party actions.
+- **Testing & security conventions**:
+  - Any rule change in `src/llmanon.py` must stay synchronized with `web/engine.js` and be covered in `tests/test_rules.py`.
+  - Any change in `web/` must pass the static RAM-only / CSP audit in `tests/test_rules.py`.
 
 ---
 
-## 4. Suivi des étapes
+## 4. Milestone Tracking
 
-| Étape | Portée | Statut |
+| Step | Scope | Status |
 | --- | --- | --- |
-| **Étape 1** | Gouvernance & mémoire (`AGENTS.md`, `.antigravity/config.json`, `.antigravity/DECISIONS.md`), vérification `git status`, plan | Validée |
-| **Étape 2** | Réorganisation `src/` + `README.md` racine, squelette `web/` (console sombre mate épurée, RAM-only, lien release offline) + `.github/workflows/pages.yml` | Validée |
-| **Étape 3** | `scripts/build_offline_bundle.py`, `tests/test_rules.py`, `.github/workflows/ci.yml`, `.github/workflows/release.yml` | Terminée |
+| **Step 1** | Governance & memory (`AGENTS.md`, `.antigravity/config.json`, `.antigravity/DECISIONS.md`), `git status` check, roadmap | Completed |
+| **Step 2** | `src/` reorganization + root `README.md`, `web/` RAM-only matte dark console + `.github/workflows/pages.yml` | Completed |
+| **Step 3** | Ergonomic offline bundle (`llmanon-offline.zip` with `llmanon-win.bat` / `llmanon-lin.sh`, `llmanon.py`, `SHA256SUMS`), `tests/test_rules.py`, `ci.yml`, `release.yml`, full English standardization | Completed |

@@ -5,7 +5,7 @@
     "repository": "github.com/llmanon/llmanon.github.io",
     "default_branch": "main",
     "mode": "devops-iac",
-    "language": "fr"
+    "language": "en"
   },
   "governance": {
     "files": [
@@ -100,7 +100,7 @@
     "plan": [
       {
         "id": 1,
-        "name": "Gouvernance et mémoire projet",
+        "name": "Project governance and persistent memory",
         "status": "completed",
         "deliverables": [
           "AGENTS.md",
@@ -110,7 +110,7 @@
       },
       {
         "id": 2,
-        "name": "Réorganisation src/, console web RAM-only et workflow GitHub Pages",
+        "name": "src/ layout, RAM-only web console, and GitHub Pages workflow",
         "status": "completed",
         "deliverables": [
           "README.md",
@@ -124,7 +124,7 @@
       },
       {
         "id": 3,
-        "name": "Pack hors-ligne ergonomique, tests automatisés et CI/Release",
+        "name": "Ergonomic offline bundle, automated tests, CI/Release, and full English localization",
         "status": "completed",
         "deliverables": [
           "scripts/build_offline_bundle.py",
@@ -136,6 +136,12 @@
           "llmanon-offline.zip",
           "llmanon.py",
           "SHA256SUMS"
+        ],
+        "bundle_entries": [
+          "llmanon/llmanon.py",
+          "llmanon/llmanon-win.bat",
+          "llmanon/llmanon-lin.sh",
+          "llmanon/README.txt"
         ]
       }
     ]

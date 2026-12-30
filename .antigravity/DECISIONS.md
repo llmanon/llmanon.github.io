@@ -1,104 +1,114 @@
 # Architecture Decision Records (ADR) — `llmanon`
 
-Journal des décisions structurantes prises et maintenues à chaque étape validée.
+Log of architectural decisions maintained across validated milestones.
 
 ---
 
-## ADR-001 — Gouvernance DevOps/IaC incrémentale et mémoire persistante
-- **Date** : 2026-12-30
-- **Étape** : 1
-- **Statut** : Acceptée
-- **Contexte** : Le projet évolue d'un script local (`src/llmanon.py`) vers une double distribution (console web GitHub Pages + pack hors-ligne automatisé) gérée par workflows IaC.
-- **Décision** :
-  - Maintenir trois fichiers de gouvernance à la racine et sous `.antigravity/` : `AGENTS.md`, `.antigravity/config.json` et `.antigravity/DECISIONS.md`.
-  - Avancer strictement par étapes validées (Étape 1 → Étape 2 → Étape 3), sans modifier de fichiers hors périmètre de l'étape courante.
-- **Conséquences** : Traçabilité complète des choix de sécurité et reprise de contexte fiable pour tout agent ou contributeur.
+## ADR-001 — Incremental DevOps/IaC Governance and Persistent Memory
+- **Date**: 2026-12-30
+- **Step**: 1
+- **Status**: Accepted
+- **Context**: The project is evolving from a local script (`src/llmanon.py`) into a dual distribution (GitHub Pages web console + automated offline bundle) managed through IaC workflows.
+- **Decision**:
+  - Maintain three governance files at the root and under `.antigravity/`: `AGENTS.md`, `.antigravity/config.json`, and `.antigravity/DECISIONS.md`.
+  - Progress strictly in validated steps without modifying out-of-scope files.
+- **Consequences**: Complete traceability of security decisions and reliable context resumption for any agent or contributor.
 
 ---
 
-## ADR-002 — Garantie stricte RAM-only et politique Zéro-fuite côté web
-- **Date** : 2026-12-30
-- **Étape** : 1
-- **Statut** : Acceptée
-- **Contexte** : L'outil traite des extraits sensibles (secrets, DSN, clés, IP, domaines) avant envoi à un LLM. Toute persistance navigateur ou requête réseau compromettrait la promesse de confidentialité.
-- **Décision** :
-  - Interdire toute API de stockage navigateur (`localStorage`, `sessionStorage`, `IndexedDB`, cookies, Cache API) et toute API réseau (`fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`).
-  - Appliquer une `Content-Security-Policy` stricte sans `'unsafe-inline'` : `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`.
-  - Ne charger aucune police, icône ou bibliothèque depuis un CDN externe ; zéro tracker.
-  - Garantir que `F5` et `Reset RAM` vident intégralement l'état en mémoire vive.
-  - Vérifier ces contraintes automatiquement en CI dès l'Étape 3.
-- **Conséquences** : Zéro dépendance front-end runtime, surface d'attaque minimale, auditabilité immédiate par lecture du code et par tests automatisés.
+## ADR-002 — Strict RAM-only Guarantee and Zero-Leak Web Policy
+- **Date**: 2026-12-30
+- **Step**: 1
+- **Status**: Accepted
+- **Context**: The tool processes sensitive excerpts (secrets, DSNs, keys, IPs, domains) before sending prompts to an LLM. Any browser persistence or network request would compromise confidentiality.
+- **Decision**:
+  - Forbid all browser storage APIs (`localStorage`, `sessionStorage`, `IndexedDB`, cookies, Cache API) and all network APIs (`fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`).
+  - Enforce a strict `Content-Security-Policy` without `'unsafe-inline'`: `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`.
+  - Load zero external fonts, icons, or libraries from CDNs; zero trackers.
+  - Guarantee that `F5` and `Reset RAM` completely clear volatile memory.
+  - Enforce these constraints automatically in CI.
+- **Consequences**: Zero runtime front-end dependencies, minimal attack surface, and immediate auditability via code inspection and automated tests.
 
 ---
 
-## ADR-003 — Parité du moteur de règles et préservation de l'existant
-- **Date** : 2026-12-30
-- **Étape** : 1 (mis à jour à l'Étape 2)
-- **Statut** : Acceptée
-- **Contexte** : `src/llmanon.py` définit l'ordre des règles (`PRIVATE_KEY`, `CREDENTIAL_URI`, `URL`, `ACCESS_KEY`, `TOKEN`, `SECRET`, `ROBOT_USER`, `IPV6`, `IPV4`, `EMAIL`, `DOMAIN`), les allowlists, le masquage partiel de domaine (`PARTIAL_DOMAIN_KEEP_LABELS = 2`), le format de jetons (`@@TYPE_N@@`, `@@MASKED_N@@`) et la désanonymisation tolérante.
-- **Décision** :
-  - Conserver `src/llmanon.py`, `src/preview.jpg` et `src/README.md` intacts et fonctionnels.
-  - Aligner le moteur JavaScript (`web/engine.js`) sur la sémantique et le format de jetons de `src/llmanon.py` (`@@TYPE_N@@`, `@@MASKED_N@@`).
-  - Interdire toute donnée client ou secret réel dans le dépôt et dans les jeux de tests (données RFC/synthétiques uniquement).
-- **Conséquences** : Un texte anonymisé sur la console web ou via `src/llmanon.py` produit un format homogène, prévisible et réversible de façon cohérente.
+## ADR-003 — Rule Engine Parity and Backward Compatibility
+- **Date**: 2026-12-30
+- **Step**: 1 (updated in Step 2)
+- **Status**: Accepted
+- **Context**: `src/llmanon.py` defines the rule order (`PRIVATE_KEY`, `CREDENTIAL_URI`, `URL`, `ACCESS_KEY`, `TOKEN`, `SECRET`, `ROBOT_USER`, `IPV6`, `IPV4`, `EMAIL`, `DOMAIN`), allowlists, partial domain masking (`PARTIAL_DOMAIN_KEEP_LABELS = 2`), token format (`@@TYPE_N@@`, `@@MASKED_N@@`), and tolerant deanonymization.
+- **Decision**:
+  - Keep `src/llmanon.py`, `src/preview.jpg`, and `src/README.md` functional with zero regressions.
+  - Align the JavaScript engine (`web/engine.js`) with `src/llmanon.py` semantics and token format (`@@TYPE_N@@`, `@@MASKED_N@@`).
+  - Forbid real client data or real secrets in the repository and test suites (synthetic/RFC values only).
+- **Consequences**: Anonymizing via the web console or `src/llmanon.py` produces a consistent, predictable, and reversible token format.
 
 ---
 
-## ADR-004 — Double distribution GitHub Pages + Pack hors-ligne (IaC)
-- **Date** : 2026-12-30
-- **Étape** : 1 (implémentation Pages à l'Étape 2, CI/Release à l'Étape 3)
-- **Statut** : Acceptée
-- **Contexte** : Certains environnements exigent un accès web rapide sans installation (GitHub Pages) tandis que d'autres environnements isolés (air-gapped / poste durci) nécessitent une archive hors-ligne autonome avec `src/llmanon.py` et la console statique.
-- **Décision** :
-  - Publier `web/` via `.github/workflows/pages.yml` (Étape 2), avec un lien direct vers les GitHub Releases pour le pack hors-ligne.
-  - Construire le pack hors-ligne via `scripts/build_offline_bundle.py` et le publier via `.github/workflows/release.yml`, contrôlé par `.github/workflows/ci.yml` et `tests/test_rules.py` (Étape 3).
-- **Conséquences** : Chaîne de livraison reproductible, versionnée et vérifiable de bout en bout.
+## ADR-004 — Dual Distribution: GitHub Pages + Offline Bundle (IaC)
+- **Date**: 2026-12-30
+- **Step**: 1 (Pages in Step 2, CI/Release in Step 3)
+- **Status**: Accepted
+- **Context**: Some users prefer instant browser access with zero installation (GitHub Pages), while isolated/air-gapped environments require a standalone offline package.
+- **Decision**:
+  - Publish `web/` via `.github/workflows/pages.yml` with a direct link to GitHub Releases.
+  - Build the offline bundle via `scripts/build_offline_bundle.py` and publish via `.github/workflows/release.yml`, gated by `.github/workflows/ci.yml` and `tests/test_rules.py`.
+- **Consequences**: Reproducible, versioned, end-to-end verified delivery pipeline.
 
 ---
 
-## ADR-005 — Séparation `src/` / `web/` et architecture de la console statique
-- **Date** : 2026-12-30
-- **Étape** : 2
-- **Statut** : Acceptée
-- **Contexte** : L'application desktop Python (`src/llmanon.py`, `src/preview.jpg`, `src/README.md`) a été isolée sous `src/` pour séparer clairement la distribution desktop de la console web statique (`web/`).
-- **Décision** :
-  - Maintenir un `README.md` court à la racine pointant vers `src/`, `web/` et les GitHub Releases.
-  - Structurer `web/` sans bundler ni dépendance externe : `index.html`, `styles.css`, `engine.js` (moteur pur réutilisable en navigateur et en Node pour les tests), `app.js` (UI RAM-only avec purge `Reset RAM` + `pagehide`), `favicon.svg`.
-  - Rendre les surlignages ENTRÉE via un miroir synchronisé sous le `<textarea>` (zéro style inline, zéro script inline) permettant à la fois l'édition native, la sélection pour `Manuel` et le clic direct rouge/jaune/bleu comme dans `src/llmanon.py`.
-- **Conséquences** : La console fonctionne directement sur GitHub Pages et en ouverture locale (`file://` ou pack hors-ligne) avec une conformité CSP totale.
+## ADR-005 — `src/` / `web/` Separation and Static Console Architecture
+- **Date**: 2026-12-30
+- **Step**: 2
+- **Status**: Accepted
+- **Context**: The Python desktop application (`src/llmanon.py`, `src/preview.jpg`, `src/README.md`) was placed under `src/` to cleanly separate the desktop app from the static web console (`web/`).
+- **Decision**:
+  - Keep a concise root `README.md` linking to `src/`, `web/`, and GitHub Releases.
+  - Structure `web/` with zero bundler or external dependencies: `index.html`, `styles.css`, `engine.js` (reusable in browser and Node for tests), `app.js` (RAM-only UI with `Reset RAM` + `pagehide` wipe), `favicon.svg`.
+  - Render INPUT highlights via a synchronized backdrop layer under `<textarea>` (zero inline styles/scripts), enabling native editing, text selection for `Manual`, and direct red/yellow/blue click interactions matching `src/llmanon.py`.
+- **Consequences**: Full CSP compliance both on GitHub Pages and when opened locally.
 
 ---
 
-## ADR-006 — Packaging hors-ligne déterministe, tests headless et CI sans action tierce
-- **Date** : 2026-12-30
-- **Étape** : 3
-- **Statut** : Acceptée
-- **Contexte** : Le pack hors-ligne doit être vérifiable par empreinte SHA-256, conserver la CSP stricte (`script-src 'self'`, `style-src 'self'` sans inline), et la chaîne CI/Release doit minimiser sa surface supply-chain.
-- **Décision** :
-  - `scripts/build_offline_bundle.py` (bibliothèque standard uniquement) produit un `.zip` déterministe (horodatage fixe, entrées triées) contenant `web/`, `src/`, `README_OFFLINE.md` et `MANIFEST.json` (empreintes par fichier) + un fichier `.zip.sha256`. Les fichiers `web/` restent séparés dans l'archive pour préserver la CSP stricte sans `'unsafe-inline'`.
-  - `tests/test_rules.py` exécute `src/llmanon.py` en mode headless (`unittest`, zéro dépendance externe, 100 % données synthétiques/RFC), vérifie la parité avec `web/engine.js` via Node, audite les invariants RAM-only/CSP et vérifie le déterminisme du bundle.
-  - `.github/workflows/ci.yml` et `.github/workflows/release.yml` n'utilisent que des actions officielles `actions/*` et la CLI GitHub `gh` préinstallée, avec permissions minimales explicites.
-- **Conséquences** : Builds reproductibles, audits exécutés à chaque PR/push/release, et aucune dépendance CI tierce non contrôlée.
+## ADR-006 — Deterministic Offline Packaging, Headless Tests, and First-Party CI
+- **Date**: 2026-12-30
+- **Step**: 3
+- **Status**: Accepted
+- **Context**: The offline bundle must be SHA-256 verifiable and the CI/Release pipeline should minimize third-party supply-chain exposure.
+- **Decision**:
+  - `tests/test_rules.py` runs `src/llmanon.py` headlessly (`unittest`, zero external dependencies, 100% synthetic/RFC fixtures), validates parity with `web/engine.js` via Node, audits RAM-only/CSP invariants, and verifies bundle determinism.
+  - `.github/workflows/ci.yml` and `.github/workflows/release.yml` use only official `actions/*` and the preinstalled `gh` CLI with explicit least-privilege permissions.
+- **Consequences**: Reproducible builds, automated security gates on every push/PR/release, and zero unvetted third-party CI actions.
 
 ---
 
-## ADR-007 — Migration vers l'organisation GitHub `llmanon/llmanon.github.io`
-- **Date** : 2026-12-30
-- **Statut** : Acceptée
-- **Contexte** : L'URL GitHub Pages souhaitée est `https://llmanon.github.io/` sans nom d'utilisateur personnel, tout en restant 100 % gratuit et 100 % GitHub, avec source unique de vérité (monorepo).
-- **Décision** :
-  - Transférer le monorepo vers l'organisation GitHub `llmanon` et renommer le dépôt en `llmanon.github.io`.
-  - Mettre à jour le remote Git, le lien GitHub Releases de `web/index.html`, `README.md`, `tests/test_rules.py` et les fichiers de gouvernance.
-- **Conséquences** : Console web servie à la racine `https://llmanon.github.io/`, Releases centralisées sur `github.com/llmanon/llmanon.github.io/releases`.
+## ADR-007 — Migration to GitHub Organization `llmanon/llmanon.github.io`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Desired GitHub Pages URL is `https://llmanon.github.io/` without a personal username, remaining 100% free, 100% GitHub, and monorepo-based.
+- **Decision**:
+  - Transfer the monorepo to the `llmanon` GitHub organization and rename it to `llmanon.github.io`.
+  - Update Git remote, Releases links in `web/index.html`, `README.md`, `tests/test_rules.py`, and governance files.
+- **Consequences**: Web console served at root `https://llmanon.github.io/`, Releases centralized at `github.com/llmanon/llmanon.github.io/releases`.
 
 ---
 
-## ADR-008 — Pack hors-ligne ergonomique (`llmanon-offline.zip` + lanceurs + `SHA256SUMS`)
-- **Date** : 2026-12-30
-- **Statut** : Acceptée
-- **Contexte** : L'utilisateur final qui télécharge le pack hors-ligne depuis GitHub Releases n'a pas besoin de l'arborescence brute du dépôt (`src/`, `web/`, tests, workflows), mais d'un dossier prêt à l'emploi en un clic sur Windows comme sur Linux/macOS.
-- **Décision** :
-  - `scripts/build_offline_bundle.py` génère dans `dist/` exactement 3 artefacts : `llmanon-offline.zip`, `llmanon.py` (copie autonome de `src/llmanon.py`) et `SHA256SUMS` couvrant ces deux fichiers.
-  - `llmanon-offline.zip` contient exclusivement `llmanon/` avec 4 fichiers : `llmanon.py`, `Lancer_llmanon.bat` (détection `pythonw`/`pyw`/`python`, proposition interactive `winget` Python 3.12 ou guide manuel), `lancer_llmanon.sh` (exécutable `0755`, vérification `python3` + `tkinter`, proposition interactive `apt-get`/`dnf`/`pacman`/`brew` ou guide manuel) et `README.txt` court en français.
-  - `.github/workflows/release.yml` publie uniquement `llmanon-offline.zip`, `llmanon.py` et `SHA256SUMS` sur les tags `v*.*.*`.
-- **Conséquences** : Expérience utilisateur immédiate (double-clic Windows / script prêt Linux-macOS), vérification SHA-256 standard et archive minimale déterministe.
+## ADR-008 — Ergonomic Offline Bundle (`llmanon-offline.zip` + Launchers + `SHA256SUMS`)
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: End users downloading an offline release do not need raw repository internals (`src/`, `web/`, tests, workflows), only a ready-to-run folder for Windows and Linux/macOS.
+- **Decision**:
+  - `scripts/build_offline_bundle.py` generates exactly 3 release artifacts in `dist/`: `llmanon-offline.zip`, `llmanon.py` (standalone copy of `src/llmanon.py`), and `SHA256SUMS` covering both files.
+  - `llmanon-offline.zip` contains strictly `llmanon/` with 4 files: `llmanon.py`, `llmanon-win.bat` (Windows launcher with `pythonw`/`pyw`/`python` detection + optional `winget` Python 3.12 install or manual instructions), `llmanon-lin.sh` (executable `0755`, checks `python3` + `tkinter`, optional `apt-get`/`dnf`/`pacman`/`brew` install or manual instructions), and concise `README.txt`.
+  - `.github/workflows/release.yml` publishes strictly `llmanon-offline.zip`, `llmanon.py`, and `SHA256SUMS` on `v*.*.*` tags.
+- **Consequences**: Immediate double-click / terminal UX, standard SHA-256 verification, and minimal deterministic archives.
+
+---
+
+## ADR-009 — Full English Localization & Explicit OS Launcher Names
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Standardizing the entire project in English improves accessibility and maintainability, and explicit OS suffixes make the offline bundle launchers immediately self-explanatory.
+- **Decision**:
+  - Rename the offline bundle launchers to `llmanon-win.bat` (Windows) and `llmanon-lin.sh` (Linux/macOS).
+  - Translate all user-facing strings, comments, docs, launchers, tests, workflows, and governance files to 100% English while keeping all anonymization/deanonymization rules, allowlists, token formats, and security invariants strictly unchanged.
+- **Consequences**: Uniform English experience across desktop app, web console, offline launchers, documentation, and CI/CD with zero functional regression.

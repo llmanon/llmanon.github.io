@@ -42,7 +42,7 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
           unzip -l llmanon-offline.zip
-          unzip -p llmanon-offline.zip llmanon/lancer_llmanon.sh | sh -n
+          unzip -p llmanon-offline.zip llmanon/llmanon-lin.sh | sh -n
 
       - name: Upload bundle artifacts
         uses: actions/upload-artifact@v4
@@ -72,6 +72,6 @@ jobs:
           else
             gh release create "$RELEASE_TAG" \
               "${ASSETS[@]}" \
-              --title "llmanon $RELEASE_TAG (Pack hors-ligne RAM-only)" \
+              --title "llmanon $RELEASE_TAG (RAM-only Offline Bundle)" \
               --generate-notes
           fi

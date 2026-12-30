@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Générateur déterministe du pack hors-ligne ergonomique llmanon.
+"""Deterministic builder for the ergonomic llmanon offline bundle.
 
-Utilise uniquement la bibliothèque standard Python.
-Produit dans ``dist/`` (par défaut) :
-  - ``llmanon-offline.zip`` contenant uniquement :
+Uses only the Python standard library.
+Generates in ``dist/`` (by default):
+  - ``llmanon-offline.zip`` containing only:
       llmanon/
       ├── llmanon.py
-      ├── Lancer_llmanon.bat
-      ├── lancer_llmanon.sh
+      ├── llmanon-win.bat
+      ├── llmanon-lin.sh
       └── README.txt
-  - ``llmanon.py`` (copie directe de ``src/llmanon.py``)
-  - ``SHA256SUMS`` (empreintes SHA-256 de ``llmanon-offline.zip`` et ``llmanon.py``)
+  - ``llmanon.py`` (direct copy of ``src/llmanon.py``)
+  - ``SHA256SUMS`` (SHA-256 checksums for ``llmanon-offline.zip`` and ``llmanon.py``)
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_SCRIPT = Path("src") / "llmanon.py"
 
-# Horodatage fixe pour garantir un zip déterministe d'un build à l'autre.
+# Fixed timestamp to ensure deterministic ZIP builds across runs.
 DETERMINISTIC_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 ARCHIVE_ROOT = "llmanon"
@@ -40,7 +40,7 @@ set "SCRIPT_DIR=%~dp0"
 set "APP=%SCRIPT_DIR%llmanon.py"
 
 if not exist "%APP%" (
-    echo [ERREUR] Fichier introuvable : "%APP%"
+    echo [ERROR] File not found: "%APP%"
     pause
     exit /b 1
 )
@@ -73,33 +73,33 @@ if not errorlevel 1 (
 )
 
 echo.
-echo Python 3 (avec Tkinter) n'a pas ete detecte sur ce poste.
+echo Python 3 (with Tkinter) was not detected on this machine.
 echo.
 
 where winget >nul 2>&1
 if errorlevel 1 goto :manual_install
 
-choice /C ON /M "Installer Python 3.12 via winget ?"
+choice /C YN /M "Install Python 3.12 via winget?"
 if errorlevel 2 goto :manual_install
 
 echo.
-echo Installation de Python 3.12 via winget...
+echo Installing Python 3.12 via winget...
 winget install -e --id Python.Python.3.12
 if errorlevel 1 goto :manual_install
 
 echo.
-echo Python 3.12 a ete installe.
-echo Fermez cette fenetre puis relancez Lancer_llmanon.bat.
+echo Python 3.12 has been installed.
+echo Please close this window and run llmanon-win.bat again.
 echo.
 pause
 exit /b 0
 
 :manual_install
 echo.
-echo Installation manuelle requise :
-echo   1. Telechargez Python 3.12+ sur https://www.python.org/downloads/
-echo   2. Cochez "Add python.exe to PATH" et "tcl/tk and IDLE" lors de l'installation.
-echo   3. Relancez ensuite Lancer_llmanon.bat.
+echo Manual installation required:
+echo   1. Download Python 3.12+ from https://www.python.org/downloads/
+echo   2. Make sure to check "Add python.exe to PATH" and "tcl/tk and IDLE".
+echo   3. Run llmanon-win.bat again once installed.
 echo.
 pause
 exit /b 1
@@ -112,7 +112,7 @@ SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 APP="$SCRIPT_DIR/llmanon.py"
 
 if [ ! -f "$APP" ]; then
-    echo "[ERREUR] Fichier introuvable : $APP" >&2
+    echo "[ERROR] File not found: $APP" >&2
     exit 1
 fi
 
@@ -124,7 +124,7 @@ if has_python_tk; then
     exec python3 "$APP"
 fi
 
-echo "Python 3 avec Tkinter n'est pas disponible sur ce poste."
+echo "Python 3 with Tkinter is not available on this machine."
 echo ""
 
 PKG_MGR=""
@@ -145,11 +145,11 @@ elif command -v brew >/dev/null 2>&1; then
 fi
 
 if [ -n "$PKG_MGR" ]; then
-    echo "Commande proposee ($PKG_MGR) : $INSTALL_DESC"
-    printf "Installer Python 3 + Tkinter maintenant ? [o/N] "
+    echo "Suggested command ($PKG_MGR): $INSTALL_DESC"
+    printf "Install Python 3 + Tkinter now? [y/N] "
     read -r REPLY
     case "$REPLY" in
-        o|O|oui|OUI|y|Y)
+        y|Y|yes|YES)
             case "$PKG_MGR" in
                 apt-get)
                     sudo apt-get update && sudo apt-get install -y python3 python3-tk
@@ -168,45 +168,45 @@ if [ -n "$PKG_MGR" ]; then
                 exec python3 "$APP"
             fi
             echo ""
-            echo "Installation terminee. Si besoin, ouvrez un nouveau terminal puis relancez ./lancer_llmanon.sh."
+            echo "Installation finished. If needed, open a new terminal and run ./llmanon-lin.sh again."
             exit 0
             ;;
     esac
 fi
 
 echo ""
-echo "Installation manuelle requise :"
+echo "Manual installation required:"
 echo "  - Debian / Ubuntu : sudo apt-get install python3 python3-tk"
 echo "  - Fedora / RHEL   : sudo dnf install python3 python3-tkinter"
 echo "  - Arch Linux      : sudo pacman -S python tk"
 echo "  - macOS           : brew install python@3.12 python-tk@3.12"
-echo "  - Sinon           : https://www.python.org/downloads/"
+echo "  - Other           : https://www.python.org/downloads/"
 exit 1
 """
 
-README_TXT = """llmanon — Pack hors-ligne (RAM-only)
-====================================
+README_TXT = """llmanon — Offline Bundle (RAM-only)
+===================================
 
-GARANTIE RAM-ONLY
-- 100 % local, zero appel reseau, aucun fichier ecrit sur disque.
-- Le bouton "Reset RAM" ou la fermeture de la fenetre purge toute la memoire.
+RAM-ONLY GUARANTEE
+- 100% local execution, zero network calls, zero files written to disk.
+- Clicking "Reset RAM" or closing the window wipes all in-memory data.
 
-LANCEMENT WINDOWS
-1. Decompressez l'archive llmanon-offline.zip.
-2. Double-cliquez sur Lancer_llmanon.bat.
-   (Si Python 3.12+ / Tkinter manque, le lanceur propose l'installation via winget.)
+WINDOWS LAUNCH
+1. Extract llmanon-offline.zip.
+2. Double-click llmanon-win.bat.
+   (If Python 3.12+ / Tkinter is missing, the launcher offers installation via winget.)
 
-LANCEMENT LINUX / MACOS
-1. Decompressez l'archive llmanon-offline.zip.
-2. Ouvrez un terminal dans le dossier llmanon/ et executez :
-     chmod +x lancer_llmanon.sh
-     ./lancer_llmanon.sh
-   (Ou directement : python3 llmanon.py)
+LINUX / MACOS LAUNCH
+1. Extract llmanon-offline.zip.
+2. Open a terminal inside the llmanon/ directory and run:
+     chmod +x llmanon-lin.sh
+     ./llmanon-lin.sh
+   (Or run directly: python3 llmanon.py)
 
-VERIFICATION SHA-256 (depuis le dossier contenant SHA256SUMS)
-- Linux / macOS :
+SHA-256 VERIFICATION (from the folder containing SHA256SUMS)
+- Linux / macOS:
     sha256sum -c SHA256SUMS
-- Windows (PowerShell) :
+- Windows (PowerShell):
     Get-FileHash llmanon-offline.zip, llmanon.py -Algorithm SHA256
     Get-Content SHA256SUMS
 """
@@ -249,7 +249,7 @@ def build_offline_bundle(
 ) -> tuple[Path, Path, Path]:
     src_script = repo_root / SOURCE_SCRIPT
     if not src_script.is_file():
-        raise FileNotFoundError(f"Script source introuvable : {src_script}")
+        raise FileNotFoundError(f"Source script not found: {src_script}")
 
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -261,9 +261,9 @@ def build_offline_bundle(
     checksums_path = output_dir / CHECKSUMS_NAME
 
     entries: list[tuple[str, bytes, bool]] = [
-        ("Lancer_llmanon.bat", _to_crlf(WINDOWS_LAUNCHER_BAT), False),
         ("README.txt", _to_lf(README_TXT), False),
-        ("lancer_llmanon.sh", _to_lf(UNIX_LAUNCHER_SH), True),
+        ("llmanon-lin.sh", _to_lf(UNIX_LAUNCHER_SH), True),
+        ("llmanon-win.bat", _to_crlf(WINDOWS_LAUNCHER_BAT), False),
         ("llmanon.py", llmanon_bytes, True),
     ]
     entries.sort(key=lambda item: item[0])
@@ -286,13 +286,13 @@ def build_offline_bundle(
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Construit llmanon-offline.zip, llmanon.py et SHA256SUMS."
+        description="Build llmanon-offline.zip, llmanon.py, and SHA256SUMS."
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=REPO_ROOT / "dist",
-        help="Dossier de sortie des artefacts (défaut : dist/).",
+        help="Output directory for generated artifacts (default: dist/).",
     )
     return parser.parse_args(argv)
 
@@ -304,12 +304,12 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir,
         )
     except Exception as exc:
-        print(f"Erreur build pack hors-ligne : {exc}", file=sys.stderr)
+        print(f"Offline bundle build error: {exc}", file=sys.stderr)
         return 1
 
-    print(f"Archive générée   : {zip_path}")
-    print(f"Script autonome   : {standalone_path}")
-    print(f"Empreintes SHA256 : {checksums_path}")
+    print(f"Archive built    : {zip_path}")
+    print(f"Standalone script: {standalone_path}")
+    print(f"SHA256 checksums : {checksums_path}")
     print(checksums_path.read_text(encoding="utf-8").strip())
     return 0
 

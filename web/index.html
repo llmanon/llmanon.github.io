@@ -1,11 +1,11 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
-  <title>llmanon — Console RAM-only</title>
+  <title>llmanon — RAM-only Console</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
   <script defer src="engine.js"></script>
@@ -17,9 +17,9 @@
       <div class="brand-group">
         <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22">
         <h1 class="brand-title">llmanon</h1>
-        <span class="pill pill-ram" title="Exécution locale uniquement en mémoire vive. F5 ou Reset RAM purge tout.">
+        <span class="pill pill-ram" title="Runs strictly in volatile memory (RAM). Press F5 or click Reset RAM to wipe everything.">
           <span class="status-dot" aria-hidden="true"></span>
-          RAM-only · Zéro réseau
+          RAM-only · Zero network
         </span>
       </div>
       <div class="topbar-actions">
@@ -28,9 +28,9 @@
           href="https://github.com/llmanon/llmanon.github.io/releases/latest"
           target="_blank"
           rel="noopener noreferrer"
-          title="Télécharger le pack hors-ligne depuis GitHub Releases"
+          title="Download the offline bundle from GitHub Releases"
         >
-          Pack hors-ligne (Releases)
+          Offline Bundle (Releases)
         </a>
         <button
           id="exclusions-btn"
@@ -39,7 +39,7 @@
           aria-haspopup="dialog"
           aria-controls="exclusions-dialog"
         >
-          Exclusions : 0
+          Exclusions: 0
         </button>
       </div>
     </header>
@@ -48,10 +48,10 @@
       <section class="panel-section" aria-labelledby="input-heading">
         <div class="panel-header">
           <div class="panel-header-left">
-            <h2 id="input-heading" class="panel-title">ENTRÉE</h2>
-            <p class="panel-hint">Clic rouge/jaune = exclure/réintégrer · Clic bleu = annuler manuel · Sélection + Manuel</p>
+            <h2 id="input-heading" class="panel-title">INPUT</h2>
+            <p class="panel-hint">Click red/yellow = exclude/restore · Click blue = undo manual · Select + Manual</p>
           </div>
-          <span class="panel-meta" id="input-meta">0 car.</span>
+          <span class="panel-meta" id="input-meta">0 chars</span>
         </div>
 
         <div id="input-shell" class="editor-shell">
@@ -62,34 +62,34 @@
             spellcheck="false"
             autocomplete="off"
             autocapitalize="off"
-            placeholder="Collez un extrait sensible à anonymiser (secrets, DSN, IP, emails, domaines) ou une réponse LLM contenant des jetons @@TYPE_N@@..."
+            placeholder="Paste sensitive text to anonymize (secrets, DSNs, IPs, emails, domains) or an LLM response containing @@TYPE_N@@ tokens..."
           ></textarea>
         </div>
       </section>
 
-      <section class="control-bar" aria-label="Contrôles d'anonymisation">
+      <section class="control-bar" aria-label="Anonymization controls">
         <div class="control-group">
-          <button id="btn-manual" type="button" class="btn" title="Masquer la sélection courante en @@MASKED_N@@">
-            Manuel
+          <button id="btn-manual" type="button" class="btn" title="Mask current selection as @@MASKED_N@@">
+            Manual
           </button>
-          <button id="btn-scroll" type="button" class="btn is-active" aria-pressed="true" title="Synchroniser le défilement ENTRÉE / SORTIE">
+          <button id="btn-scroll" type="button" class="btn is-active" aria-pressed="true" title="Synchronize INPUT / OUTPUT scrolling">
             Scroll
           </button>
-          <button id="btn-diff" type="button" class="btn is-active" aria-pressed="true" title="Afficher ou masquer les surlignages">
+          <button id="btn-diff" type="button" class="btn is-active" aria-pressed="true" title="Show or hide highlights">
             Diff
           </button>
         </div>
 
         <div class="control-group control-group-right">
-          <span id="status-counter" class="status-text" aria-live="polite">0 variables en mémoire</span>
-          <button id="btn-reset" type="button" class="btn btn-danger" title="Purger intégralement la RAM, les mappings et les zones texte">
+          <span id="status-counter" class="status-text" aria-live="polite">0 variables in memory</span>
+          <button id="btn-reset" type="button" class="btn btn-danger" title="Wipe all RAM mappings, exclusions, and text panels">
             Reset RAM
           </button>
-          <button id="btn-deanon" type="button" class="btn" title="Réhydrater les jetons @@TYPE_N@@ (Ctrl+Shift+Entrée)">
-            ← Désanonymiser
+          <button id="btn-deanon" type="button" class="btn" title="Restore @@TYPE_N@@ tokens (Ctrl+Shift+Enter)">
+            ← Deanonymize
           </button>
-          <button id="btn-anon" type="button" class="btn btn-primary" title="Anonymiser l'entrée (Ctrl+Entrée)">
-            Anonymiser →
+          <button id="btn-anon" type="button" class="btn btn-primary" title="Anonymize input (Ctrl+Enter)">
+            Anonymize →
           </button>
         </div>
       </section>
@@ -97,39 +97,39 @@
       <section class="panel-section" aria-labelledby="output-heading">
         <div class="panel-header">
           <div class="panel-header-left">
-            <h2 id="output-heading" class="panel-title">SORTIE</h2>
+            <h2 id="output-heading" class="panel-title">OUTPUT</h2>
             <span id="feedback-msg" class="feedback-text" aria-live="polite"></span>
           </div>
           <button id="btn-copy" type="button" class="btn btn-sm">
-            Copier sortie
+            Copy output
           </button>
         </div>
 
         <div class="output-shell">
-          <pre id="output-view" class="output-view" tabindex="0" aria-label="Résultat en sortie"></pre>
+          <pre id="output-view" class="output-view" tabindex="0" aria-label="Output result"></pre>
         </div>
       </section>
     </main>
 
     <footer class="footer">
-      <span>Jetons compatibles <code>src/llmanon.py</code> : <code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code></span>
-      <span>Recharger (F5) ou cliquer <strong>Reset RAM</strong> efface toute trace en mémoire.</span>
+      <span>Tokens compatible with <code>src/llmanon.py</code>: <code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code></span>
+      <span>Reloading (F5) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</span>
     </footer>
   </div>
 
   <dialog id="exclusions-dialog" class="modal" aria-labelledby="exclusions-title">
     <div class="modal-card">
       <div class="modal-header">
-        <h2 id="exclusions-title" class="modal-title">Exclusions de session (RAM)</h2>
-        <button id="btn-close-excl" type="button" class="btn btn-sm btn-ghost" aria-label="Fermer">Fermer</button>
+        <h2 id="exclusions-title" class="modal-title">Session exclusions (RAM)</h2>
+        <button id="btn-close-excl" type="button" class="btn btn-sm btn-ghost" aria-label="Close">Close</button>
       </div>
       <div class="modal-body">
-        <p id="exclusions-empty" class="modal-empty">Aucune exclusion active dans cette session.</p>
+        <p id="exclusions-empty" class="modal-empty">No active exclusions in this session.</p>
         <ul id="exclusions-list" class="exclusions-list"></ul>
       </div>
       <div class="modal-footer">
-        <button id="btn-clear-excl" type="button" class="btn btn-sm">Tout réintégrer</button>
-        <button id="btn-done-excl" type="button" class="btn btn-sm btn-primary">Terminé</button>
+        <button id="btn-clear-excl" type="button" class="btn btn-sm">Restore all</button>
+        <button id="btn-done-excl" type="button" class="btn btn-sm btn-primary">Done</button>
       </div>
     </div>
   </dialog>

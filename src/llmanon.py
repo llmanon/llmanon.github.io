@@ -79,7 +79,7 @@ FILE_EXTENSIONS_IGNORE = {
     "csv",
 }
 
-# Attributs et méthodes Python courants pour éviter les faux positifs sur obj.attr
+# Common Python attributes and methods ignored to avoid false positives on obj.attr
 CODE_ATTR_IGNORE = {
     "get",
     "set",
@@ -122,7 +122,7 @@ CODE_ATTR_IGNORE = {
     "path",
 }
 
-# TLDs réseau reconnus pour filtrer la règle DOMAIN hors contexte URL
+# Recognized network TLDs used to filter the DOMAIN rule outside URL context
 REAL_TLDS = {
     "com",
     "net",
@@ -162,7 +162,7 @@ REAL_TLDS = {
     "store",
 }
 
-# 0 = masquage complet ; 2 = garde les 2 premiers segments (ex. trivy.apps.@@DOMAIN_SUFFIX_1@@)
+# 0 = full masking; 2 = keep first 2 labels (e.g. trivy.apps.@@DOMAIN_SUFFIX_1@@)
 PARTIAL_DOMAIN_KEEP_LABELS = 2
 
 MANUAL_TOKEN_LABEL = "MASKED"
@@ -220,7 +220,7 @@ PYTHON_TYPE_NAMES = (
     "none",
 )
 
-# Ordre volontairement du plus spécifique au plus générique
+# Intentionally ordered from most specific to most generic
 RULES = [
     (
         "PRIVATE_KEY",
@@ -687,20 +687,20 @@ class AnonymizerApp:
         header.pack(fill="x", padx=14, pady=(12, 6))
         tk.Label(
             header,
-            text="ENTRÉE",
+            text="INPUT",
             bg=THEME["bg"],
             fg=THEME["muted"],
             font=("Segoe UI", 8, "bold"),
         ).pack(side="left")
         tk.Label(
             header,
-            text="Clic rouge/jaune = exclure/réintégrer  •  Clic bleu = annuler manuel  •  Sélection + Manuel",
+            text="Click red/yellow = exclude/restore  •  Click blue = undo manual  •  Select + Manual",
             bg=THEME["bg"],
             fg=THEME["muted"],
             font=("Segoe UI", 8),
         ).pack(side="left", padx=(10, 0))
 
-        self.excl_badge_var = tk.StringVar(value="Exclusions : 0")
+        self.excl_badge_var = tk.StringVar(value="Exclusions: 0")
         self.excl_badge = tk.Label(
             header,
             textvariable=self.excl_badge_var,
@@ -727,7 +727,7 @@ class AnonymizerApp:
         bar = tk.Frame(root, bg=THEME["bg"])
         bar.pack(fill="x", padx=14, pady=10)
 
-        RoundedButton(bar, "Manuel", self.do_manual_anon).pack(side="left", padx=(0, 8))
+        RoundedButton(bar, "Manual", self.do_manual_anon).pack(side="left", padx=(0, 8))
 
         self.sync_btn = RoundedButton(bar, "Scroll", self.toggle_sync_scroll)
         self.sync_btn.set_active_toggle(self.sync_scroll)
@@ -737,11 +737,11 @@ class AnonymizerApp:
         self.diff_btn.set_active_toggle(self.show_diff)
         self.diff_btn.pack(side="left")
 
-        RoundedButton(bar, "Anonymiser  →", self.do_anon, primary=True).pack(side="right")
-        RoundedButton(bar, "←  Désanonymiser", self.do_deanon).pack(side="right", padx=(0, 8))
+        RoundedButton(bar, "Anonymize  →", self.do_anon, primary=True).pack(side="right")
+        RoundedButton(bar, "←  Deanonymize", self.do_deanon).pack(side="right", padx=(0, 8))
         RoundedButton(bar, "Reset RAM", self.reset_map, danger=True).pack(side="right", padx=(0, 8))
 
-        self.status_var = tk.StringVar(value="0 variables en mémoire")
+        self.status_var = tk.StringVar(value="0 variables in memory")
         tk.Label(
             bar,
             textvariable=self.status_var,
@@ -754,7 +754,7 @@ class AnonymizerApp:
         out_header.pack(fill="x", padx=14, pady=(0, 6))
         tk.Label(
             out_header,
-            text="SORTIE",
+            text="OUTPUT",
             bg=THEME["bg"],
             fg=THEME["muted"],
             font=("Segoe UI", 8, "bold"),
@@ -770,7 +770,7 @@ class AnonymizerApp:
 
         self.copy_btn = RoundedButton(
             self.output_panel,
-            "Copier sortie",
+            "Copy output",
             self.copy_output,
             bg_parent=THEME["panel"],
         )
@@ -778,7 +778,7 @@ class AnonymizerApp:
 
     def _refresh_excl_badge(self) -> None:
         n = len(self.session_allowlist)
-        self.excl_badge_var.set(f"Exclusions : {n}")
+        self.excl_badge_var.set(f"Exclusions: {n}")
         self.excl_badge.configure(fg=THEME["excluded_fg"] if n else THEME["muted"])
 
     def do_manual_anon(self) -> None:
@@ -817,7 +817,7 @@ class AnonymizerApp:
 
         tags = txt.tag_names(release_idx)
 
-        # 1. Clic sur un surlignage manuel (bleu) -> annulation du masquage manuel
+        # 1. Click on manual highlight (blue) -> undo manual masking
         if "manual_hl" in tags:
             for orig in sorted(self.manual_items.keys(), key=len, reverse=True):
                 start_col = 0
@@ -837,7 +837,7 @@ class AnonymizerApp:
                         return "break"
                     start_col = pos + 1
 
-        # 2. Clic sur un span rouge / jaune -> toggle exclusion de session
+        # 2. Click on red / yellow span -> toggle session exclusion
         in_hl = ("diff_red" in tags) or ("excluded_hl" in tags)
 
         matched_excl = None
@@ -901,7 +901,7 @@ class AnonymizerApp:
             return
         win = tk.Toplevel(self.root)
         self._excl_win = win
-        win.title("Exclusions de session (RAM)")
+        win.title("Session exclusions (RAM)")
         win.geometry("420x320")
         win.configure(bg=THEME["bg"])
         apply_windows_dark_titlebar(win)
@@ -927,8 +927,8 @@ class AnonymizerApp:
 
         btn_row = tk.Frame(win, bg=THEME["bg"])
         btn_row.pack(fill="x", padx=12, pady=(0, 12))
-        RoundedButton(btn_row, "Réintégrer sélection", _remove_selected).pack(side="left")
-        RoundedButton(btn_row, "Fermer", win.destroy).pack(side="right")
+        RoundedButton(btn_row, "Restore selected", _remove_selected).pack(side="left")
+        RoundedButton(btn_row, "Close", win.destroy).pack(side="right")
         self._refresh_excl_window()
 
     def _refresh_excl_window(self) -> None:
@@ -991,7 +991,7 @@ class AnonymizerApp:
     def _update_status(self, _note: str | None = None) -> None:
         n = len(self.to_orig)
         label = "variable" if n == 1 else "variables"
-        self.status_var.set(f"{n} {label} en mémoire")
+        self.status_var.set(f"{n} {label} in memory")
 
     def _get_token(
         self,
@@ -1025,7 +1025,7 @@ class AnonymizerApp:
         if d.startswith(PYTHON_MOD_PREFIXES):
             return True
 
-        # Ignore les motifs juste après "from " ou "import "
+        # Ignore patterns immediately following "from " or "import "
         ctx_tail = context_before.rstrip(" \t")
         if ctx_tail.endswith(("from", "import")):
             return True
@@ -1098,7 +1098,7 @@ class AnonymizerApp:
 
             text = _protect_tokens(text)
 
-            # Remplacements manuels en priorité (uniquement dans la sortie)
+            # Apply manual replacements first (output only)
             for orig, tok in sorted(self.manual_items.items(), key=lambda kv: len(kv[0]), reverse=True):
                 if orig and orig in text:
                     ph = f"__KEEP_PROT_{prot_counter}__"
@@ -1223,7 +1223,7 @@ class AnonymizerApp:
 
             self.root.after_idle(_restore_scroll)
         except Exception as exc:
-            self.status_var.set(f"erreur: {exc}")
+            self.status_var.set(f"error: {exc}")
 
     def do_deanon(self) -> None:
         text = self.input_panel.get_text()

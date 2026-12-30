@@ -1,7 +1,7 @@
-"""Tests unitaires des règles llmanon, de la parité web JS, de la sécurité
-RAM-only/CSP et du générateur de pack hors-ligne.
+"""Unit tests for llmanon rules, web JS engine parity, RAM-only/CSP security
+invariants, and the deterministic offline bundle builder.
 
-Toutes les données de test sont 100 % synthétiques ou réservées RFC
+All test fixtures use 100% synthetic or RFC-reserved values
 (RFC 2606 / RFC 5737 / RFC 3849).
 """
 
@@ -27,7 +27,7 @@ SCRIPTS_DIR = REPO_ROOT / "scripts"
 
 
 def _load_llmanon_module():
-    """Charge src/llmanon.py en mode headless (sans créer de fenêtre Tk)."""
+    """Load src/llmanon.py headlessly without opening a Tk window."""
     try:
         import tkinter  # noqa: F401
         import tkinter.font  # noqa: F401
@@ -53,7 +53,7 @@ def _load_llmanon_module():
 
     spec = importlib.util.spec_from_file_location("llmanon_src", SRC_LLMANON)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"Impossible de charger {SRC_LLMANON}")
+        raise RuntimeError(f"Unable to load {SRC_LLMANON}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -63,7 +63,7 @@ def _load_bundle_module():
     bundle_script = SCRIPTS_DIR / "build_offline_bundle.py"
     spec = importlib.util.spec_from_file_location("build_offline_bundle", bundle_script)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"Impossible de charger {bundle_script}")
+        raise RuntimeError(f"Unable to load {bundle_script}")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -116,7 +116,7 @@ class _FakeRoot:
 
 
 def _make_headless_app():
-    """Instancie AnonymizerApp sans GUI pour tester do_anon / do_deanon / reset_map."""
+    """Instantiate AnonymizerApp without GUI to test do_anon / do_deanon / reset_map."""
     app = LLMANON.AnonymizerApp.__new__(LLMANON.AnonymizerApp)
     app.root = _FakeRoot()
     app.to_token = {}
@@ -260,7 +260,7 @@ class TestPythonRules(unittest.TestCase):
         out = _run_anon(self.app, "tag=Project-Synth-42 ip=203.0.113.5")
         self.assertEqual(out, "tag=@@MASKED_1@@ ip=@@IPV4_1@@")
 
-        # Désanonymisation tolérante Markdown + __BARE__ + bare
+        # Tolerant deanonymization for Markdown wrappers, __BARE__, and bare forms
         llm_reply = "Inspect `@@IPV4_1@@`, **@@MASKED_1@@** and __MASKED_1__"
         restored = _run_deanon(self.app, llm_reply)
         self.assertEqual(
@@ -268,12 +268,12 @@ class TestPythonRules(unittest.TestCase):
             "Inspect 203.0.113.5, Project-Synth-42 and Project-Synth-42",
         )
 
-        # Exclusion de session
+        # Session exclusion
         self.app.session_allowlist.add("203.0.113.5")
         out_excl = _run_anon(self.app, "ip=203.0.113.5")
         self.assertEqual(out_excl, "ip=203.0.113.5")
 
-        # Purge RAM
+        # RAM wipe
         self.app.reset_map()
         self.assertEqual(len(self.app.to_orig), 0)
         self.assertEqual(len(self.app.to_token), 0)
@@ -295,18 +295,18 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             "form-action 'none'",
         )
         for directive in required_directives:
-            self.assertIn(directive, html, f"Directive CSP manquante : {directive}")
+            self.assertIn(directive, html, f"Missing CSP directive: {directive}")
 
         self.assertNotRegex(html, re.compile(r"\son[a-z]+\s*=", re.IGNORECASE))
         self.assertNotRegex(html, re.compile(r"\sstyle\s*=", re.IGNORECASE))
         self.assertNotRegex(html, re.compile(r"<style\b", re.IGNORECASE))
-        # Tout tag <script> doit avoir un attribut src et aucun corps inline
+        # Every <script> tag must load via src= with an empty inline body
         for match in re.finditer(r"<script([^>]*)>([\s\S]*?)</script>", html, re.IGNORECASE):
             attrs, body = match.group(1), match.group(2).strip()
-            self.assertIn("src=", attrs, "Balise <script> sans src= détectée")
-            self.assertEqual(body, "", "Script inline interdit détecté")
+            self.assertIn("src=", attrs, "<script> tag without src= detected")
+            self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Lien release hors-ligne présent
+        # Offline release link present
         self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
 
     def test_ram_only_zero_leak_static_audit_web(self) -> None:
@@ -334,7 +334,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
                 self.assertNotIn(
                     token,
                     content,
-                    f"API/motif interdit '{token}' détecté dans {file_path.name}",
+                    f"Forbidden API/pattern '{token}' found in {file_path.name}",
                 )
 
     def test_governance_and_preserved_files(self) -> None:
@@ -347,7 +347,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             "src/preview.jpg",
             "src/README.md",
         ):
-            self.assertTrue((REPO_ROOT / rel).is_file(), f"Fichier manquant : {rel}")
+            self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing file: {rel}")
 
         cfg = json.loads(
             (REPO_ROOT / ".antigravity" / "config.json").read_text(encoding="utf-8")
@@ -358,7 +358,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
 
 
 class TestWebJsEngineParity(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("node"), "Node.js requis pour le test de parité JS")
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for JS parity test")
     def test_js_engine_parity_with_python(self) -> None:
         js_script = r"""
 const assert = require("assert");
@@ -414,7 +414,7 @@ assert.strictEqual(eng.getStats().variableCount, 0);
         self.assertEqual(
             proc.returncode,
             0,
-            f"Échec parité JS:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+            f"JS parity test failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
 
 
@@ -422,8 +422,8 @@ class TestOfflineBundleBuilder(unittest.TestCase):
     def test_deterministic_offline_bundle_and_checksums(self) -> None:
         expected_entries = {
             "llmanon/llmanon.py",
-            "llmanon/Lancer_llmanon.bat",
-            "llmanon/lancer_llmanon.sh",
+            "llmanon/llmanon-win.bat",
+            "llmanon/llmanon-lin.sh",
             "llmanon/README.txt",
         }
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
@@ -434,11 +434,11 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             self.assertEqual(py1.name, "llmanon.py")
             self.assertEqual(sums1.name, "SHA256SUMS")
 
-            # Reproductibilité octet-pour-octet
+            # Byte-for-byte determinism
             self.assertEqual(sums1.read_text(encoding="utf-8"), sums2.read_text(encoding="utf-8"))
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
 
-            # Vérification de SHA256SUMS (llmanon-offline.zip + llmanon.py)
+            # SHA256SUMS covers llmanon-offline.zip and llmanon.py
             zip_digest = hashlib.sha256(zip1.read_bytes()).hexdigest()
             py_digest = hashlib.sha256(py1.read_bytes()).hexdigest()
             self.assertEqual(
@@ -446,7 +446,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 f"{zip_digest}  llmanon-offline.zip\n{py_digest}  llmanon.py\n",
             )
 
-            # llmanon.py autonome identique à src/llmanon.py
+            # Standalone llmanon.py matches src/llmanon.py byte-for-byte
             src_bytes = SRC_LLMANON.read_bytes()
             self.assertEqual(py1.read_bytes(), src_bytes)
 
@@ -454,8 +454,8 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 self.assertEqual(set(zf.namelist()), expected_entries)
                 self.assertEqual(zf.read("llmanon/llmanon.py"), src_bytes)
 
-                # Lanceur Windows (CRLF + détection Python + proposition winget + fallback manuel)
-                bat_raw = zf.read("llmanon/Lancer_llmanon.bat")
+                # Windows launcher (CRLF + Python detection + winget prompt + manual fallback)
+                bat_raw = zf.read("llmanon/llmanon-win.bat")
                 self.assertIn(b"\r\n", bat_raw)
                 bat_text = bat_raw.decode("utf-8")
                 for needle in (
@@ -463,7 +463,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                     "where pyw",
                     "where python",
                     "where winget",
-                    'choice /C ON /M "Installer Python 3.12 via winget ?"',
+                    'choice /C YN /M "Install Python 3.12 via winget?"',
                     "winget install -e --id Python.Python.3.12",
                     "https://www.python.org/downloads/",
                     "Add python.exe to PATH",
@@ -471,11 +471,11 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 ):
                     self.assertIn(needle, bat_text)
 
-                # Lanceur Linux/macOS (exécutable + LF + python3/tkinter + gestionnaires de paquets)
-                sh_info = zf.getinfo("llmanon/lancer_llmanon.sh")
+                # Linux/macOS launcher (executable + LF + python3/tkinter + package managers)
+                sh_info = zf.getinfo("llmanon/llmanon-lin.sh")
                 sh_mode = (sh_info.external_attr >> 16) & 0o777
                 self.assertEqual(sh_mode, 0o755)
-                sh_raw = zf.read("llmanon/lancer_llmanon.sh")
+                sh_raw = zf.read("llmanon/llmanon-lin.sh")
                 self.assertNotIn(b"\r\n", sh_raw)
                 sh_text = sh_raw.decode("utf-8")
                 for needle in (
@@ -488,9 +488,9 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 ):
                     self.assertIn(needle, sh_text)
 
-                # README.txt court en français
+                # Concise English README.txt
                 readme_text = zf.read("llmanon/README.txt").decode("utf-8")
-                for needle in ("RAM-only", "Lancer_llmanon.bat", "lancer_llmanon.sh", "SHA256SUMS"):
+                for needle in ("RAM-only", "llmanon-win.bat", "llmanon-lin.sh", "SHA256SUMS"):
                     self.assertIn(needle, readme_text)
 
 
