@@ -3,8 +3,9 @@
 
 Uses only the Python standard library.
 Generates in ``dist/`` (by default):
-  - ``llmanon-offline.zip`` containing only:
+  - ``llmanon-offline.zip`` containing:
       llmanon/
+      ├── llmanon-local.html
       ├── llmanon.py
       ├── llmanon-win.bat
       ├── llmanon-lin.sh
@@ -198,22 +199,22 @@ RAM-ONLY GUARANTEE
 - 100% local execution, zero network calls, zero files written to disk.
 - Clicking "Reset RAM" or closing the window wipes all in-memory data.
 
-WINDOWS LAUNCH
+ZERO-PYTHON BROWSER EDITION (INCLUDED)
+1. Extract llmanon-offline.zip.
+2. Double-click llmanon-local.html directly in any browser (zero Python,
+   zero installation, strict zero-network SHA-256 CSP).
+
+WINDOWS DESKTOP LAUNCH (PYTHON / TKINTER)
 1. Extract llmanon-offline.zip.
 2. Double-click llmanon-win.bat.
    (If Python 3.12+ / Tkinter is missing, the launcher offers installation via winget.)
 
-LINUX / MACOS LAUNCH
+LINUX / MACOS DESKTOP LAUNCH (PYTHON / TKINTER)
 1. Extract llmanon-offline.zip.
 2. Open a terminal inside the llmanon/ directory and run:
      chmod +x llmanon-lin.sh
      ./llmanon-lin.sh
    (Or run directly: python3 llmanon.py)
-
-ZERO-PYTHON ALTERNATIVE
-- You can also download the standalone llmanon-local.html file from the same
-  GitHub Release and double-click it directly in any browser (zero Python,
-  zero installation, strict zero-network CSP).
 
 SHA-256 VERIFICATION (from the folder containing SHA256SUMS)
 - Linux / macOS:
@@ -354,7 +355,8 @@ def build_offline_bundle(
 
     local_html_path = output_dir / LOCAL_HTML_NAME
     local_html_content = build_single_file_html(repo_root=repo_root)
-    local_html_path.write_text(local_html_content, encoding="utf-8", newline="\n")
+    local_html_bytes = local_html_content.encode("utf-8")
+    local_html_path.write_bytes(local_html_bytes)
 
     zip_path = output_dir / ARCHIVE_NAME
     checksums_path = output_dir / CHECKSUMS_NAME
@@ -362,6 +364,7 @@ def build_offline_bundle(
     entries: list[tuple[str, bytes, bool]] = [
         ("README.txt", _to_lf(README_TXT), False),
         ("llmanon-lin.sh", _to_lf(UNIX_LAUNCHER_SH), True),
+        ("llmanon-local.html", local_html_bytes, False),
         ("llmanon-win.bat", _to_crlf(WINDOWS_LAUNCHER_BAT), False),
         ("llmanon.py", llmanon_bytes, True),
     ]

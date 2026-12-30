@@ -139,6 +139,7 @@
           "SHA256SUMS"
         ],
         "bundle_entries": [
+          "llmanon/llmanon-local.html",
           "llmanon/llmanon.py",
           "llmanon/llmanon-win.bat",
           "llmanon/llmanon-lin.sh",

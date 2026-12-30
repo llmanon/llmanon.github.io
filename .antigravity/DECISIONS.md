@@ -243,3 +243,14 @@ Log of architectural decisions maintained across validated milestones.
   - Add a `Code Source` footer button + popover/modal exposing direct links to the GitHub repository, `llmanon-local.html`, `llmanon-offline.zip`, and `SHA256SUMS`.
   - Keep `#bg-pipeline` (and its reversible `data-bg-anim="on"` toggle) in `llmanon-local.html` with recomputed strict SHA-256 CSP hashes (superseding ADR-018), while keeping `src/llmanon.py` strictly animation-free.
 - **Consequences**: Seamless folder tabs on desktop, one-click ZIP download, full open-source/checksum transparency, and identical web experience in `llmanon-local.html`.
+
+---
+
+## ADR-021 — Clean Direct `Code Source` Link & `llmanon-local.html` Included Inside `llmanon-offline.zip`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Duplicating offline download links inside a `Code Source` popover added redundant UI next to `Offline bundle`, and users downloading `llmanon-offline.zip` expect the standalone animated `llmanon-local.html` to be included directly inside the archive alongside the Python launchers.
+- **Decision**:
+  - Replace the `Code Source` download popover/modal with a single discreet direct link pill to the GitHub repository (zero redundant download menu).
+  - Bundle `llmanon-local.html` (with `#bg-pipeline` animation preserved and exact SHA-256 CSP hashes) inside `llmanon-offline.zip` (`llmanon/llmanon-local.html`) as well as publishing it as a direct Release asset, while keeping `src/llmanon.py` strictly static.
+- **Consequences**: Single complete offline archive (`llmanon-local.html` + `llmanon.py` + `llmanon-win.bat` + `llmanon-lin.sh` + `README.txt`) and cleaner footer UX.
