@@ -43,6 +43,7 @@ jobs:
           test -s llmanon-local.html
           sha256sum -c SHA256SUMS
           unzip -l llmanon-offline.zip
+          unzip -p llmanon-offline.zip llmanon/llmanon-local.html | cmp -s - llmanon-local.html
           unzip -p llmanon-offline.zip llmanon/llmanon-lin.sh | sh -n
 
       - name: Upload bundle artifacts
