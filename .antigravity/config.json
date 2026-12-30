@@ -124,13 +124,18 @@
       },
       {
         "id": 3,
-        "name": "Pack hors-ligne, tests automatisés et CI/Release",
+        "name": "Pack hors-ligne ergonomique, tests automatisés et CI/Release",
         "status": "completed",
         "deliverables": [
           "scripts/build_offline_bundle.py",
           "tests/test_rules.py",
           ".github/workflows/ci.yml",
           ".github/workflows/release.yml"
+        ],
+        "release_assets": [
+          "llmanon-offline.zip",
+          "llmanon.py",
+          "SHA256SUMS"
         ]
       }
     ]

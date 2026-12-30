@@ -90,3 +90,15 @@ Journal des décisions structurantes prises et maintenues à chaque étape valid
   - Transférer le monorepo vers l'organisation GitHub `llmanon` et renommer le dépôt en `llmanon.github.io`.
   - Mettre à jour le remote Git, le lien GitHub Releases de `web/index.html`, `README.md`, `tests/test_rules.py` et les fichiers de gouvernance.
 - **Conséquences** : Console web servie à la racine `https://llmanon.github.io/`, Releases centralisées sur `github.com/llmanon/llmanon.github.io/releases`.
+
+---
+
+## ADR-008 — Pack hors-ligne ergonomique (`llmanon-offline.zip` + lanceurs + `SHA256SUMS`)
+- **Date** : 2026-12-30
+- **Statut** : Acceptée
+- **Contexte** : L'utilisateur final qui télécharge le pack hors-ligne depuis GitHub Releases n'a pas besoin de l'arborescence brute du dépôt (`src/`, `web/`, tests, workflows), mais d'un dossier prêt à l'emploi en un clic sur Windows comme sur Linux/macOS.
+- **Décision** :
+  - `scripts/build_offline_bundle.py` génère dans `dist/` exactement 3 artefacts : `llmanon-offline.zip`, `llmanon.py` (copie autonome de `src/llmanon.py`) et `SHA256SUMS` couvrant ces deux fichiers.
+  - `llmanon-offline.zip` contient exclusivement `llmanon/` avec 4 fichiers : `llmanon.py`, `Lancer_llmanon.bat` (détection `pythonw`/`pyw`/`python`, proposition interactive `winget` Python 3.12 ou guide manuel), `lancer_llmanon.sh` (exécutable `0755`, vérification `python3` + `tkinter`, proposition interactive `apt-get`/`dnf`/`pacman`/`brew` ou guide manuel) et `README.txt` court en français.
+  - `.github/workflows/release.yml` publie uniquement `llmanon-offline.zip`, `llmanon.py` et `SHA256SUMS` sur les tags `v*.*.*`.
+- **Conséquences** : Expérience utilisateur immédiate (double-clic Windows / script prêt Linux-macOS), vérification SHA-256 standard et archive minimale déterministe.

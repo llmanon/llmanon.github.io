@@ -45,8 +45,12 @@ jobs:
       - name: Run unit tests, JS parity and RAM-only/CSP audit
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Verify offline bundle build and SHA-256
+      - name: Verify offline bundle build, SHA256SUMS and launcher syntax
+        shell: bash
         run: |
-          python scripts/build_offline_bundle.py --version ci-check --output-dir dist
+          set -euo pipefail
+          python3 scripts/build_offline_bundle.py --output-dir dist
           cd dist
-          sha256sum -c llmanon-offline-ci-check.zip.sha256
+          sha256sum -c SHA256SUMS
+          unzip -l llmanon-offline.zip
+          unzip -p llmanon-offline.zip llmanon/lancer_llmanon.sh | sh -n

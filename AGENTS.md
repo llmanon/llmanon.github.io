@@ -38,12 +38,12 @@ Objectif : structurer et maintenir la console web **RAM-only** (GitHub Pages) et
 ├── .github/workflows/
 │   ├── ci.yml                       # Tests Python/JS + audit statique RAM-only / CSP + build check
 │   ├── pages.yml                    # Déploiement GitHub Pages de web/
-│   └── release.yml                  # Packaging déterministe et publication GitHub Release (tag v*)
+│   └── release.yml                  # Packaging ergonomique et publication Release (tag v*.*.*)
 ├── .gitignore
 ├── AGENTS.md                        # Ce fichier (règles et contrat opérationnel des agents)
 ├── README.md                        # Point d'entrée court vers src/ et web/
 ├── scripts/
-│   └── build_offline_bundle.py      # Générateur déterministe du pack hors-ligne (.zip + .sha256)
+│   └── build_offline_bundle.py      # Générateur déterministe (llmanon-offline.zip, llmanon.py, SHA256SUMS)
 ├── src/
 │   ├── README.md                    # Documentation complète de l'application locale
 │   ├── llmanon.py                   # Application desktop Python / Tkinter (source de vérité des règles)

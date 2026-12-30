@@ -420,33 +420,78 @@ assert.strictEqual(eng.getStats().variableCount, 0);
 
 class TestOfflineBundleBuilder(unittest.TestCase):
     def test_deterministic_offline_bundle_and_checksums(self) -> None:
+        expected_entries = {
+            "llmanon/llmanon.py",
+            "llmanon/Lancer_llmanon.bat",
+            "llmanon/lancer_llmanon.sh",
+            "llmanon/README.txt",
+        }
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
-            zip1, sha1 = BUNDLE_MOD.build_offline_bundle("v1.0.0-test", Path(tmp1), REPO_ROOT)
-            zip2, sha2 = BUNDLE_MOD.build_offline_bundle("1.0.0-test", Path(tmp2), REPO_ROOT)
+            zip1, py1, sums1 = BUNDLE_MOD.build_offline_bundle(Path(tmp1), REPO_ROOT)
+            zip2, py2, sums2 = BUNDLE_MOD.build_offline_bundle(Path(tmp2), REPO_ROOT)
 
-            self.assertEqual(zip1.name, "llmanon-offline-1.0.0-test.zip")
-            self.assertEqual(sha1.read_text(encoding="utf-8"), sha2.read_text(encoding="utf-8"))
+            self.assertEqual(zip1.name, "llmanon-offline.zip")
+            self.assertEqual(py1.name, "llmanon.py")
+            self.assertEqual(sums1.name, "SHA256SUMS")
 
-            expected_digest = hashlib.sha256(zip1.read_bytes()).hexdigest()
-            sha_line = sha1.read_text(encoding="utf-8").strip()
-            self.assertEqual(sha_line, f"{expected_digest}  {zip1.name}")
+            # Reproductibilité octet-pour-octet
+            self.assertEqual(sums1.read_text(encoding="utf-8"), sums2.read_text(encoding="utf-8"))
+            self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
+
+            # Vérification de SHA256SUMS (llmanon-offline.zip + llmanon.py)
+            zip_digest = hashlib.sha256(zip1.read_bytes()).hexdigest()
+            py_digest = hashlib.sha256(py1.read_bytes()).hexdigest()
+            self.assertEqual(
+                sums1.read_text(encoding="utf-8"),
+                f"{zip_digest}  llmanon-offline.zip\n{py_digest}  llmanon.py\n",
+            )
+
+            # llmanon.py autonome identique à src/llmanon.py
+            src_bytes = SRC_LLMANON.read_bytes()
+            self.assertEqual(py1.read_bytes(), src_bytes)
 
             with zipfile.ZipFile(zip1, "r") as zf:
-                names = set(zf.namelist())
-                prefix = "llmanon-offline-1.0.0-test/"
-                self.assertIn(prefix + "MANIFEST.json", names)
-                self.assertIn(prefix + "README_OFFLINE.md", names)
-                self.assertIn(prefix + "src/llmanon.py", names)
-                self.assertIn(prefix + "web/index.html", names)
+                self.assertEqual(set(zf.namelist()), expected_entries)
+                self.assertEqual(zf.read("llmanon/llmanon.py"), src_bytes)
 
-                manifest = json.loads(zf.read(prefix + "MANIFEST.json").decode("utf-8"))
-                self.assertTrue(manifest["ram_only"])
-                self.assertEqual(manifest["version"], "1.0.0-test")
-                for entry in manifest["files"]:
-                    arc = prefix + entry["path"]
-                    raw = zf.read(arc)
-                    self.assertEqual(len(raw), entry["size"])
-                    self.assertEqual(hashlib.sha256(raw).hexdigest(), entry["sha256"])
+                # Lanceur Windows (CRLF + détection Python + proposition winget + fallback manuel)
+                bat_raw = zf.read("llmanon/Lancer_llmanon.bat")
+                self.assertIn(b"\r\n", bat_raw)
+                bat_text = bat_raw.decode("utf-8")
+                for needle in (
+                    "where pythonw",
+                    "where pyw",
+                    "where python",
+                    "where winget",
+                    'choice /C ON /M "Installer Python 3.12 via winget ?"',
+                    "winget install -e --id Python.Python.3.12",
+                    "https://www.python.org/downloads/",
+                    "Add python.exe to PATH",
+                    "tcl/tk and IDLE",
+                ):
+                    self.assertIn(needle, bat_text)
+
+                # Lanceur Linux/macOS (exécutable + LF + python3/tkinter + gestionnaires de paquets)
+                sh_info = zf.getinfo("llmanon/lancer_llmanon.sh")
+                sh_mode = (sh_info.external_attr >> 16) & 0o777
+                self.assertEqual(sh_mode, 0o755)
+                sh_raw = zf.read("llmanon/lancer_llmanon.sh")
+                self.assertNotIn(b"\r\n", sh_raw)
+                sh_text = sh_raw.decode("utf-8")
+                for needle in (
+                    'python3 -c "import tkinter"',
+                    "apt-get",
+                    "dnf",
+                    "pacman",
+                    "brew",
+                    "python3-tk",
+                ):
+                    self.assertIn(needle, sh_text)
+
+                # README.txt court en français
+                readme_text = zf.read("llmanon/README.txt").decode("utf-8")
+                for needle in ("RAM-only", "Lancer_llmanon.bat", "lancer_llmanon.sh", "SHA256SUMS"):
+                    self.assertIn(needle, readme_text)
 
 
 if __name__ == "__main__":
