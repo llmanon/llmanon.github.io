@@ -752,7 +752,7 @@
     outputView.textContent = "";
   });
 
-  // Isolated & reversible DevOps pipeline constellation background
+  // Isolated & reversible DevOps pipeline background
   // Set ENABLE_BG_PIPELINE = false (or <body data-bg-anim="off">) to disable instantly.
   const ENABLE_BG_PIPELINE = true;
 
@@ -774,6 +774,7 @@
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
         : null;
 
+    const appShellEl = document.querySelector(".app-shell");
     const outputShellEl = document.querySelector(".output-shell");
 
     let width = 0;
@@ -784,12 +785,16 @@
     let elapsed = 0;
     let resizeTimer = null;
 
+    let shellRect = { left: 0, right: 0 };
     let terminalRects = [];
-    let nodes = [];
-    let edges = [];
+    let tracks = [];
+    let junctionDots = [];
     let ambientPulses = [];
-    let burstPulses = [];
-    let ringFlashes = [];
+
+    const sideState = {
+      left: { reveal: 0, phase: 0 },
+      right: { reveal: 0, phase: 0 },
+    };
 
     const pointer = {
       active: false,
@@ -800,15 +805,7 @@
       alpha: 0,
     };
 
-    function createRng(seed) {
-      let s = seed >>> 0;
-      return function () {
-        s = (s * 1664525 + 1013904223) >>> 0;
-        return s / 4294967296;
-      };
-    }
-
-    function refreshTerminalRects() {
+    function refreshLayoutBounds() {
       terminalRects = [];
       const els = [inputShell, outputShellEl];
       for (let i = 0; i < els.length; i += 1) {
@@ -825,33 +822,12 @@
           });
         }
       }
-    }
-
-    function distToRect(x, y, r) {
-      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
-      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
-      return Math.hypot(dx, dy);
-    }
-
-    // Smooth visibility attenuation near terminal edges so text legibility is never affected
-    function terminalVisibility(x, y) {
-      if (terminalRects.length === 0) {
-        return 1;
+      if (appShellEl) {
+        const sr = appShellEl.getBoundingClientRect();
+        shellRect = { left: sr.left, right: sr.right };
+      } else {
+        shellRect = { left: 18, right: width - 18 };
       }
-      let minDist = Infinity;
-      for (let i = 0; i < terminalRects.length; i += 1) {
-        const d = distToRect(x, y, terminalRects[i]);
-        if (d < minDist) {
-          minDist = d;
-        }
-      }
-      if (minDist <= 0) {
-        return 0;
-      }
-      if (minDist < 16) {
-        return minDist / 16;
-      }
-      return 1;
     }
 
     function isInsideTerminal(x, y) {
@@ -864,248 +840,307 @@
       return false;
     }
 
-    // Build orthogonal + 45-degree chamfered elbow polyline between two nodes
-    function getElbowPoints(ax, ay, bx, by, bendDir) {
-      const dx = bx - ax;
-      const dy = by - ay;
-      if (Math.abs(dx) < 2 || Math.abs(dy) < 2) {
-        return [
-          { x: ax, y: ay },
-          { x: bx, y: by },
-        ];
-      }
-      const jog = Math.min(Math.abs(dx) * 0.45, Math.abs(dy), 26);
-      const sx = dx >= 0 ? 1 : -1;
-      const sy = dy >= 0 ? 1 : -1;
-
-      if (bendDir >= 0) {
-        const midX = ax + dx * 0.52;
-        return [
-          { x: ax, y: ay },
-          { x: midX - sx * jog * 0.5, y: ay },
-          { x: midX + sx * jog * 0.5, y: ay + sy * jog },
-          { x: midX + sx * jog * 0.5, y: by },
-          { x: bx, y: by },
-        ];
-      }
-      const midY = ay + dy * 0.52;
-      return [
-        { x: ax, y: ay },
-        { x: ax, y: midY - sy * jog * 0.5 },
-        { x: ax + sx * jog, y: midY + sy * jog * 0.5 },
-        { x: bx, y: midY + sy * jog * 0.5 },
-        { x: bx, y: by },
-      ];
-    }
-
-    function samplePolyline(pts, t) {
-      const clamped = Math.max(0, Math.min(1, t));
-      let total = 0;
-      const segs = [];
-      for (let i = 1; i < pts.length; i += 1) {
-        const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-        segs.push(l);
-        total += l;
-      }
-      if (total < 0.001) {
-        return pts[0];
-      }
-      let target = clamped * total;
-      for (let i = 0; i < segs.length; i += 1) {
-        if (target <= segs[i] || i === segs.length - 1) {
-          const frac = segs[i] > 0.0001 ? target / segs[i] : 0;
-          return {
-            x: pts[i].x + (pts[i + 1].x - pts[i].x) * frac,
-            y: pts[i].y + (pts[i + 1].y - pts[i].y) * frac,
-          };
-        }
-        target -= segs[i];
-      }
-      return pts[pts.length - 1];
-    }
-
-    function buildConstellation() {
-      refreshTerminalRects();
-      const rand = createRng(91817);
-      nodes = [];
-      edges = [];
+    // Build an even, symmetrical orthogonal + 45-degree elbow circuit across the entire viewport
+    function buildUniformCircuit() {
+      refreshLayoutBounds();
+      tracks = [];
+      junctionDots = [];
       ambientPulses = [];
-      burstPulses = [];
-      ringFlashes = [];
 
-      const topRect = terminalRects[0] || { left: 18, right: width - 18, top: 68, bottom: height * 0.48 };
-      const botRect = terminalRects[1] || { left: 18, right: width - 18, top: height * 0.54, bottom: height - 52 };
+      const laneSpacing = 82;
+      const laneCount = Math.max(7, Math.ceil(height / laneSpacing));
+      const yOffset = (height - (laneCount - 1) * laneSpacing) * 0.5;
 
-      const leftMarginW = Math.max(0, topRect.left);
-      const rightMarginX = topRect.right;
-      const rightMarginW = Math.max(0, width - rightMarginX);
-      const midBandY = (topRect.bottom + botRect.top) * 0.5;
-      const topBandY = Math.max(18, topRect.top * 0.42);
-      const botBandY = Math.min(height - 16, botRect.bottom + (height - botRect.bottom) * 0.52);
+      for (let i = 0; i < laneCount; i += 1) {
+        const y0 = Math.round(yOffset + i * laneSpacing);
+        const dir = i % 2 === 0 ? 1 : -1;
+        const jog = 22 * dir;
+        const x1 = Math.round(width * (0.22 + (i % 3) * 0.05));
+        const x2 = Math.round(width - x1);
 
-      // Anchor constellation islands in visible anthracite regions (margins, top, inter-terminal, footer)
-      const anchors = [
-        { cx: width * 0.24, cy: topBandY, rx: width * 0.14, ry: 12, count: 5 },
-        { cx: width * 0.74, cy: topBandY, rx: width * 0.15, ry: 12, count: 5 },
-        { cx: width * 0.22, cy: midBandY, rx: width * 0.14, ry: 14, count: 5 },
-        { cx: width * 0.52, cy: midBandY, rx: width * 0.13, ry: 14, count: 5 },
-        { cx: width * 0.82, cy: midBandY, rx: width * 0.12, ry: 14, count: 5 },
-        { cx: width * 0.18, cy: botBandY, rx: width * 0.13, ry: 14, count: 5 },
-        { cx: width * 0.82, cy: botBandY, rx: width * 0.13, ry: 14, count: 5 },
-      ];
+        const pts = [
+          { x: -24, y: y0 },
+          { x: x1 - Math.abs(jog) * 0.5, y: y0 },
+          { x: x1 + Math.abs(jog) * 0.5, y: y0 + jog },
+          { x: x2 - Math.abs(jog) * 0.5, y: y0 + jog },
+          { x: x2 + Math.abs(jog) * 0.5, y: y0 },
+          { x: width + 24, y: y0 },
+        ];
 
-      if (leftMarginW >= 44) {
-        anchors.push({ cx: leftMarginW * 0.5, cy: height * 0.28, rx: leftMarginW * 0.36, ry: height * 0.14, count: 6 });
-        anchors.push({ cx: leftMarginW * 0.5, cy: height * 0.72, rx: leftMarginW * 0.36, ry: height * 0.14, count: 6 });
-      }
-      if (rightMarginW >= 44) {
-        anchors.push({ cx: rightMarginX + rightMarginW * 0.5, cy: height * 0.28, rx: rightMarginW * 0.36, ry: height * 0.14, count: 6 });
-        anchors.push({ cx: rightMarginX + rightMarginW * 0.5, cy: height * 0.72, rx: rightMarginW * 0.36, ry: height * 0.14, count: 6 });
-      }
-
-      const clusterRanges = [];
-
-      for (let c = 0; c < anchors.length; c += 1) {
-        const a = anchors[c];
-        const startIdx = nodes.length;
-        for (let k = 0; k < a.count; k += 1) {
-          const frac = a.count > 1 ? k / (a.count - 1) - 0.5 : 0;
-          const bx = Math.max(12, Math.min(width - 12, a.cx + frac * a.rx * 1.8 + (rand() - 0.5) * 26));
-          const by = Math.max(10, Math.min(height - 10, a.cy + (rand() - 0.5) * a.ry * 1.9));
-          nodes.push({
-            id: nodes.length,
-            cluster: c,
-            baseX: bx,
-            baseY: by,
-            x: bx,
-            y: by,
-            ox: 0,
-            oy: 0,
-            shape: k % 3 === 0 ? "diamond" : "circle",
-            r: k % 3 === 0 ? 2.7 : 2.1 + rand() * 0.8,
-            hollow: k % 2 === 0,
-            glow: 0,
-            lastFlashAt: -10,
-            adjEdges: [],
-          });
+        const cumLen = [0];
+        let totalLen = 0;
+        for (let p = 1; p < pts.length; p += 1) {
+          totalLen += Math.hypot(pts[p].x - pts[p - 1].x, pts[p].y - pts[p - 1].y);
+          cumLen.push(totalLen);
         }
-        clusterRanges.push({ start: startIdx, end: nodes.length });
 
-        // Connect nodes inside each cluster into an infra/CI-CD DAG mesh
-        for (let i = startIdx; i < nodes.length - 1; i += 1) {
-          const nextIdx = i + 1;
-          const edgeIdx = edges.length;
-          edges.push({
-            a: i,
-            b: nextIdx,
-            bendDir: (i + c) % 2 === 0 ? 1 : -1,
-            flash: 0,
-          });
-          nodes[i].adjEdges.push(edgeIdx);
-          nodes[nextIdx].adjEdges.push(edgeIdx);
+        tracks.push({ pts, cumLen, totalLen });
 
-          // Occasional parallel branch edge for DAG feel
-          if (i + 2 < nodes.length && rand() > 0.52) {
-            const branchIdx = edges.length;
-            edges.push({
-              a: i,
-              b: i + 2,
-              bendDir: -1,
-              flash: 0,
-            });
-            nodes[i].adjEdges.push(branchIdx);
-            nodes[i + 2].adjEdges.push(branchIdx);
-          }
+        for (let p = 1; p < pts.length - 1; p += 1) {
+          junctionDots.push({ x: pts[p].x, y: pts[p].y, hollow: p === 1 || p === 4 });
         }
       }
 
-      // Add a few sparse inter-cluster pipeline bridges
-      for (let c = 0; c < clusterRanges.length - 1; c += 1) {
-        const fromIdx = clusterRanges[c].end - 1;
-        const toIdx = clusterRanges[c + 1].start;
-        const dist = Math.hypot(
-          nodes[toIdx].baseX - nodes[fromIdx].baseX,
-          nodes[toIdx].baseY - nodes[fromIdx].baseY
-        );
-        if (dist < width * 0.34) {
-          const bridgeIdx = edges.length;
-          edges.push({
-            a: fromIdx,
-            b: toIdx,
-            bendDir: c % 2 === 0 ? 1 : -1,
-            flash: 0,
-          });
-          nodes[fromIdx].adjEdges.push(bridgeIdx);
-          nodes[toIdx].adjEdges.push(bridgeIdx);
+      // Add subtle vertical orthogonal bus columns spanning top to bottom
+      const colRatios = [0.07, 0.14, 0.34, 0.66, 0.86, 0.93];
+      for (let c = 0; c < colRatios.length; c += 1) {
+        const x0 = Math.round(width * colRatios[c]);
+        const jog = (c % 2 === 0 ? 1 : -1) * 18;
+        const midY = Math.round(height * (c % 2 === 0 ? 0.38 : 0.62));
+        const pts = [
+          { x: x0, y: -24 },
+          { x: x0, y: midY - Math.abs(jog) * 0.5 },
+          { x: x0 + jog, y: midY + Math.abs(jog) * 0.5 },
+          { x: x0 + jog, y: height + 24 },
+        ];
+
+        const cumLen = [0];
+        let totalLen = 0;
+        for (let p = 1; p < pts.length; p += 1) {
+          totalLen += Math.hypot(pts[p].x - pts[p - 1].x, pts[p].y - pts[p - 1].y);
+          cumLen.push(totalLen);
         }
+        tracks.push({ pts, cumLen, totalLen });
+        junctionDots.push({ x: pts[1].x, y: pts[1].y, hollow: false });
+        junctionDots.push({ x: pts[2].x, y: pts[2].y, hollow: false });
       }
 
-      // Slow ambient micro-pulses across selected edges
-      const pulseTarget = Math.min(10, Math.max(5, Math.floor(edges.length / 5)));
-      for (let i = 0; i < pulseTarget; i += 1) {
+      // Sparse slow micro-pulses gliding uniformly across the whole circuit
+      const pulseCount = Math.min(10, tracks.length);
+      for (let i = 0; i < pulseCount; i += 1) {
+        const trackIndex = Math.floor((i * tracks.length) / pulseCount);
+        const tr = tracks[trackIndex];
         ambientPulses.push({
-          edgeIndex: Math.floor((i * edges.length) / pulseTarget),
-          t: rand(),
-          speed: 0.16 + rand() * 0.16,
+          trackIndex,
+          dist: ((i * 0.37) % 1) * tr.totalLen,
+          speed: 26 + (i % 4) * 7,
+          tail: 56 + (i % 3) * 14,
           dir: i % 2 === 0 ? 1 : -1,
         });
       }
     }
 
-    function spawnNodeBurst(node) {
-      if (burstPulses.length >= 24) {
-        return;
-      }
-      ringFlashes.push({
-        nodeIndex: node.id,
-        age: 0,
-        duration: 0.72,
-      });
-
-      const limit = Math.min(2, node.adjEdges.length);
-      for (let i = 0; i < limit; i += 1) {
-        const edgeIdx = node.adjEdges[i];
-        const edge = edges[edgeIdx];
-        edge.flash = Math.min(1, edge.flash + 0.75);
-        burstPulses.push({
-          edgeIndex: edgeIdx,
-          t: edge.a === node.id ? 0 : 1,
-          dir: edge.a === node.id ? 1 : -1,
-          speed: 0.95 + (i * 0.2),
-          life: 1,
-        });
-      }
-    }
-
-    function drawPacketOnEdge(pts, t, dir, intensity, fade) {
-      const trailSpan = 0.22;
-      const tTail = Math.max(0, Math.min(1, t - trailSpan * dir));
-      const head = samplePolyline(pts, t);
-      const tail = samplePolyline(pts, tTail);
-
-      const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-      grad.addColorStop(0, "rgba(86, 178, 222, 0)");
-      grad.addColorStop(0.7, "rgba(104, 194, 234, " + (0.42 * intensity * fade).toFixed(4) + ")");
-      grad.addColorStop(1, "rgba(196, 238, 255, " + (0.78 * intensity * fade).toFixed(4) + ")");
-
-      ctx.beginPath();
-      const segs = 5;
-      for (let s = 0; s <= segs; s += 1) {
-        const pt = samplePolyline(pts, tTail + ((t - tTail) * s) / segs);
-        if (s === 0) {
-          ctx.moveTo(pt.x, pt.y);
-        } else {
-          ctx.lineTo(pt.x, pt.y);
+    function sampleTrack(track, dist) {
+      const clamped = Math.max(0, Math.min(track.totalLen, dist));
+      const pts = track.pts;
+      const cum = track.cumLen;
+      for (let i = 1; i < cum.length; i += 1) {
+        if (clamped <= cum[i] || i === cum.length - 1) {
+          const segLen = Math.max(0.0001, cum[i] - cum[i - 1]);
+          const t = (clamped - cum[i - 1]) / segLen;
+          return {
+            x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+            y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t,
+          };
         }
       }
-      ctx.lineWidth = 1.5;
-      ctx.strokeStyle = grad;
-      ctx.stroke();
+      return pts[pts.length - 1];
+    }
 
+    function drawRoundedRectPath(x, y, w, h, r) {
+      const rr = Math.min(r, w * 0.5, h * 0.5);
       ctx.beginPath();
-      ctx.arc(head.x, head.y, 1.8, 0, Math.PI * 2);
-      ctx.fillStyle = "rgba(205, 240, 255, " + (0.82 * intensity * fade).toFixed(4) + ")";
-      ctx.fill();
+      ctx.moveTo(x + rr, y);
+      ctx.lineTo(x + w - rr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+      ctx.lineTo(x + w, y + h - rr);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+      ctx.lineTo(x + rr, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+      ctx.lineTo(x, y + rr);
+      ctx.quadraticCurveTo(x, y, x + rr, y);
+      ctx.closePath();
+    }
+
+    // Minimalist vector glyphs (no text labels): 0: </>, 1: >, 2: LLM sparkle, 3: <, 4: { }
+    function drawStageGlyph(stageIndex, cx, cy, size, strokeColor) {
+      const s = size * 0.25;
+      ctx.save();
+      ctx.strokeStyle = strokeColor;
+      ctx.fillStyle = strokeColor;
+      ctx.lineWidth = 1.35;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      if (stageIndex === 0) {
+        // Code: </>
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.65, cy - s * 0.55);
+        ctx.lineTo(cx - s * 1.15, cy);
+        ctx.lineTo(cx - s * 0.65, cy + s * 0.55);
+
+        ctx.moveTo(cx + s * 0.65, cy - s * 0.55);
+        ctx.lineTo(cx + s * 1.15, cy);
+        ctx.lineTo(cx + s * 0.65, cy + s * 0.55);
+
+        ctx.moveTo(cx + s * 0.22, cy - s * 0.72);
+        ctx.lineTo(cx - s * 0.22, cy + s * 0.72);
+        ctx.stroke();
+      } else if (stageIndex === 1) {
+        // Anonymize: >
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx - s * 0.42, cy - s * 0.68);
+        ctx.lineTo(cx + s * 0.52, cy);
+        ctx.lineTo(cx - s * 0.42, cy + s * 0.68);
+        ctx.stroke();
+      } else if (stageIndex === 2) {
+        // LLM AI sparkle (4-point star + subtle secondary dot)
+        const rOut = s * 0.92;
+        const rIn = s * 0.24;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - rOut);
+        ctx.quadraticCurveTo(cx + rIn * 0.45, cy - rIn * 0.45, cx + rOut, cy);
+        ctx.quadraticCurveTo(cx + rIn * 0.45, cy + rIn * 0.45, cx, cy + rOut);
+        ctx.quadraticCurveTo(cx - rIn * 0.45, cy + rIn * 0.45, cx - rOut, cy);
+        ctx.quadraticCurveTo(cx - rIn * 0.45, cy - rIn * 0.45, cx, cy - rOut);
+        ctx.closePath();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(cx + s * 0.72, cy - s * 0.68, 1.15, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (stageIndex === 3) {
+        // Deanonymize: <
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cx + s * 0.42, cy - s * 0.68);
+        ctx.lineTo(cx - s * 0.52, cy);
+        ctx.lineTo(cx + s * 0.42, cy + s * 0.68);
+        ctx.stroke();
+      } else {
+        // Restored code: { }
+        ctx.beginPath();
+        // Left brace {
+        ctx.moveTo(cx - s * 0.35, cy - s * 0.75);
+        ctx.quadraticCurveTo(cx - s * 0.72, cy - s * 0.75, cx - s * 0.72, cy - s * 0.36);
+        ctx.lineTo(cx - s * 0.72, cy - s * 0.16);
+        ctx.quadraticCurveTo(cx - s * 0.72, cy, cx - s * 1.0, cy);
+        ctx.quadraticCurveTo(cx - s * 0.72, cy, cx - s * 0.72, cy + s * 0.16);
+        ctx.lineTo(cx - s * 0.72, cy + s * 0.36);
+        ctx.quadraticCurveTo(cx - s * 0.72, cy + s * 0.75, cx - s * 0.35, cy + s * 0.75);
+
+        // Right brace }
+        ctx.moveTo(cx + s * 0.35, cy - s * 0.75);
+        ctx.quadraticCurveTo(cx + s * 0.72, cy - s * 0.75, cx + s * 0.72, cy - s * 0.36);
+        ctx.lineTo(cx + s * 0.72, cy - s * 0.16);
+        ctx.quadraticCurveTo(cx + s * 0.72, cy, cx + s * 1.0, cy);
+        ctx.quadraticCurveTo(cx + s * 0.72, cy, cx + s * 0.72, cy + s * 0.16);
+        ctx.lineTo(cx + s * 0.72, cy + s * 0.36);
+        ctx.quadraticCurveTo(cx + s * 0.72, cy + s * 0.75, cx + s * 0.35, cy + s * 0.75);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Vertical 5-stage product pipeline revealed smoothly on margin hover
+    function drawVerticalPipeline(centerX, availWidth, stateObj, animate) {
+      if (stateObj.reveal <= 0.01 || availWidth < 52) {
+        return;
+      }
+      const reveal = stateObj.reveal;
+      const boxSize = availWidth >= 90 ? 38 : 32;
+      const gap = Math.max(24, Math.min(38, Math.floor((height - 140 - boxSize * 5) / 4)));
+      const totalH = boxSize * 5 + gap * 4;
+      const startY = Math.round((height - totalH) * 0.5);
+      const step = boxSize + gap;
+
+      // Smooth descending stage cycle: 0..5 (each unit = 1 stage + connector below)
+      const cycle = animate ? (stateObj.phase % 5.4) : 2.0;
+
+      // Subtle vertical spine behind the pipeline
+      ctx.save();
+      for (let i = 0; i < 4; i += 1) {
+        const y1 = startY + i * step + boxSize;
+        const y2 = y1 + gap;
+
+        ctx.beginPath();
+        ctx.moveTo(centerX, y1);
+        ctx.lineTo(centerX, y2);
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = "rgba(116, 166, 198, " + (0.28 * reveal).toFixed(4) + ")";
+        ctx.stroke();
+
+        // Descending luminous pulse along connector i -> i+1
+        if (animate) {
+          const segStart = i + 0.35;
+          const segEnd = i + 1.0;
+          if (cycle >= segStart && cycle <= segEnd) {
+            const t = (cycle - segStart) / (segEnd - segStart);
+            const py = y1 + (y2 - y1) * t;
+            const tailY = Math.max(y1, py - gap * 0.65);
+
+            const grad = ctx.createLinearGradient(centerX, tailY, centerX, py);
+            grad.addColorStop(0, "rgba(104, 192, 232, 0)");
+            grad.addColorStop(1, "rgba(168, 226, 250, " + (0.85 * reveal).toFixed(4) + ")");
+            ctx.beginPath();
+            ctx.moveTo(centerX, tailY);
+            ctx.lineTo(centerX, py);
+            ctx.lineWidth = 1.7;
+            ctx.strokeStyle = grad;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(centerX, py, 2.0, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(210, 242, 255, " + (0.9 * reveal).toFixed(4) + ")";
+            ctx.fill();
+          }
+        }
+      }
+
+      // Draw 5 rounded squares with minimalist icons
+      for (let i = 0; i < 5; i += 1) {
+        const bx = Math.round(centerX - boxSize * 0.5);
+        const by = Math.round(startY + i * step);
+        const cx = bx + boxSize * 0.5;
+        const cy = by + boxSize * 0.5;
+
+        // Active pulse proximity for stage i
+        const distStage = Math.abs(cycle - i);
+        const stagePulse = distStage < 0.7 ? Math.cos((distStage / 0.7) * Math.PI * 0.5) : 0;
+
+        // Subtle extra sheen when pointer Y passes near this stage
+        let hoverBoost = 0;
+        if (pointer.active) {
+          const dy = Math.abs(pointer.y - cy);
+          if (dy < 85) {
+            hoverBoost = (1 - dy / 85) * 0.35;
+          }
+        }
+
+        const energy = Math.min(1, stagePulse * 0.8 + hoverBoost);
+
+        // Soft restrained outer halo on active stage (never aggressive neon)
+        if (energy > 0.05) {
+          const glowR = boxSize * 0.95;
+          const halo = ctx.createRadialGradient(cx, cy, boxSize * 0.2, cx, cy, glowR);
+          halo.addColorStop(0, "rgba(104, 192, 232, " + (0.14 * energy * reveal).toFixed(4) + ")");
+          halo.addColorStop(1, "rgba(104, 192, 232, 0)");
+          ctx.fillStyle = halo;
+          ctx.fillRect(cx - glowR, cy - glowR, glowR * 2, glowR * 2);
+        }
+
+        // Matte dark rounded square
+        drawRoundedRectPath(bx, by, boxSize, boxSize, 9);
+        ctx.fillStyle = "rgba(12, 15, 20, " + (0.82 * reveal).toFixed(4) + ")";
+        ctx.fill();
+
+        const borderAlpha = (0.34 + energy * 0.5) * reveal;
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle =
+          energy > 0.15
+            ? "rgba(130, 204, 238, " + borderAlpha.toFixed(4) + ")"
+            : "rgba(116, 152, 184, " + borderAlpha.toFixed(4) + ")";
+        ctx.stroke();
+
+        const glyphAlpha = (0.58 + energy * 0.38) * reveal;
+        const glyphColor =
+          energy > 0.15
+            ? "rgba(202, 238, 255, " + glyphAlpha.toFixed(4) + ")"
+            : "rgba(164, 194, 218, " + glyphAlpha.toFixed(4) + ")";
+        drawStageGlyph(i, cx, cy, boxSize, glyphColor);
+      }
+      ctx.restore();
     }
 
     function resizeCanvas() {
@@ -1115,17 +1150,16 @@
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      buildConstellation();
+      buildUniformCircuit();
     }
 
     function drawFrame(dt, animate) {
       ctx.clearRect(0, 0, width, height);
       elapsed += dt;
 
-      // Damped pointer interpolation (lerp), attenuated when typing inside a terminal
-      const pointerInTerm = pointer.active && isInsideTerminal(pointer.targetX, pointer.targetY);
-      const targetAlpha = pointer.active ? (pointerInTerm ? 0.18 : 1) : 0;
-      pointer.alpha += (targetAlpha - pointer.alpha) * 0.08;
+      const overTerminal = pointer.active && isInsideTerminal(pointer.targetX, pointer.targetY);
+      const targetPointerAlpha = pointer.active && !overTerminal ? 1 : 0;
+      pointer.alpha += (targetPointerAlpha - pointer.alpha) * 0.08;
       if (pointer.active) {
         if (pointer.x < -1000) {
           pointer.x = pointer.targetX;
@@ -1136,201 +1170,123 @@
         }
       }
 
-      // Soft radial steel-cyan wake around cursor (only in visible anthracite space)
-      const pointerVis = pointer.alpha > 0.02 ? terminalVisibility(pointer.x, pointer.y) : 0;
-      if (pointer.alpha * pointerVis > 0.015) {
-        const haloAlpha = 0.075 * pointer.alpha * pointerVis;
-        const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 185);
-        halo.addColorStop(0, "rgba(82, 174, 218, " + haloAlpha.toFixed(4) + ")");
-        halo.addColorStop(1, "rgba(82, 174, 218, 0)");
-        ctx.fillStyle = halo;
-        ctx.fillRect(pointer.x - 185, pointer.y - 185, 370, 370);
-      }
-
-      // Update node glow & gentle organic micro-displacement (max ~4.5 px, eased return)
-      const radius = 195;
-      for (let i = 0; i < nodes.length; i += 1) {
-        const n = nodes[i];
-        let targetOx = 0;
-        let targetOy = 0;
-        let targetGlow = 0;
-
-        if (animate && pointer.alpha > 0.02) {
-          const dx = n.baseX - pointer.x;
-          const dy = n.baseY - pointer.y;
-          const dist = Math.hypot(dx, dy);
-          if (dist < radius && dist > 0.5) {
-            const prox = (1 - dist / radius) * pointer.alpha;
-            targetGlow = prox;
-            const push = prox * prox * 4.5;
-            targetOx = (dx / dist) * push;
-            targetOy = (dy / dist) * push;
-
-            if (
-              prox > 0.42 &&
-              terminalVisibility(n.baseX, n.baseY) > 0.25 &&
-              elapsed - n.lastFlashAt > 1.15
-            ) {
-              n.lastFlashAt = elapsed;
-              spawnNodeBurst(n);
-            }
-          }
-        }
-
-        n.ox += (targetOx - n.ox) * 0.09;
-        n.oy += (targetOy - n.oy) * 0.09;
-        n.glow += (targetGlow - n.glow) * 0.12;
-        n.x = n.baseX + n.ox;
-        n.y = n.baseY + n.oy;
-      }
-
-      // Precompute live edge polylines and draw orthogonal/elbowed infra links
-      const edgePaths = new Array(edges.length);
-      for (let i = 0; i < edges.length; i += 1) {
-        const e = edges[i];
-        const na = nodes[e.a];
-        const nb = nodes[e.b];
-        const pts = getElbowPoints(na.x, na.y, nb.x, nb.y, e.bendDir);
-        edgePaths[i] = pts;
-
-        e.flash = Math.max(0, e.flash - dt * 1.15);
-
-        const mid = samplePolyline(pts, 0.5);
-        const vis = Math.max(
-          terminalVisibility(na.x, na.y),
-          terminalVisibility(nb.x, nb.y),
-          terminalVisibility(mid.x, mid.y)
-        );
-        if (vis <= 0.02) {
-          continue;
-        }
-
-        const glow = Math.max(na.glow, nb.glow, e.flash * 0.85);
-        const alpha = (0.13 + glow * 0.38) * vis;
-
+      // 1. Uniform subtle orthogonal + 45-degree circuit spanning the entire viewport
+      ctx.lineWidth = 1;
+      for (let i = 0; i < tracks.length; i += 1) {
+        const pts = tracks[i].pts;
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let p = 1; p < pts.length; p += 1) {
           ctx.lineTo(pts[p].x, pts[p].y);
         }
-        ctx.lineWidth = 1 + glow * 0.45;
-        ctx.strokeStyle =
-          glow > 0.1
-            ? "rgba(104, 188, 226, " + alpha.toFixed(4) + ")"
-            : "rgba(96, 128, 160, " + alpha.toFixed(4) + ")";
+        ctx.strokeStyle = "rgba(116, 150, 184, 0.075)";
         ctx.stroke();
+
+        // Subtle pointer awakening on nearby circuit tracks
+        if (pointer.alpha > 0.02) {
+          const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 170);
+          grad.addColorStop(0, "rgba(108, 188, 224, " + (0.2 * pointer.alpha).toFixed(4) + ")");
+          grad.addColorStop(1, "rgba(108, 188, 224, 0)");
+          ctx.strokeStyle = grad;
+          ctx.stroke();
+        }
       }
 
-      // Draw expanding micro-ring flashes on awakened nodes
-      for (let i = ringFlashes.length - 1; i >= 0; i -= 1) {
-        const rf = ringFlashes[i];
-        rf.age += dt;
-        if (rf.age >= rf.duration) {
-          ringFlashes.splice(i, 1);
-          continue;
+      // Subtle junction dots at bends
+      for (let i = 0; i < junctionDots.length; i += 1) {
+        const d = junctionDots[i];
+        let prox = 0;
+        if (pointer.alpha > 0.02) {
+          const dist = Math.hypot(d.x - pointer.x, d.y - pointer.y);
+          if (dist < 160) {
+            prox = (1 - dist / 160) * pointer.alpha;
+          }
         }
-        const n = nodes[rf.nodeIndex];
-        const vis = terminalVisibility(n.x, n.y);
-        if (vis <= 0.02) {
-          continue;
-        }
-        const p = rf.age / rf.duration;
-        const r = n.r + 2 + p * 11;
-        const a = (1 - p) * 0.42 * vis;
+        const a = 0.1 + prox * 0.3;
         ctx.beginPath();
-        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = "rgba(130, 208, 240, " + a.toFixed(4) + ")";
-        ctx.stroke();
-      }
-
-      // Draw constellation nodes (circles & 45-degree rotated diamonds)
-      for (let i = 0; i < nodes.length; i += 1) {
-        const n = nodes[i];
-        const vis = terminalVisibility(n.x, n.y);
-        if (vis <= 0.02) {
-          continue;
-        }
-        const alpha = (0.24 + n.glow * 0.56) * vis;
-        const color =
-          n.glow > 0.12
-            ? "rgba(148, 216, 246, " + alpha.toFixed(4) + ")"
-            : "rgba(116, 150, 184, " + alpha.toFixed(4) + ")";
-
-        if (n.shape === "diamond") {
-          const s = n.r + n.glow * 0.6;
-          ctx.beginPath();
-          ctx.moveTo(n.x, n.y - s);
-          ctx.lineTo(n.x + s, n.y);
-          ctx.lineTo(n.x, n.y + s);
-          ctx.lineTo(n.x - s, n.y);
-          ctx.closePath();
-          ctx.fillStyle = n.hollow ? "#111317" : color;
+        ctx.arc(d.x, d.y, d.hollow ? 2.2 : 1.5, 0, Math.PI * 2);
+        if (d.hollow) {
+          ctx.fillStyle = "#111317";
           ctx.fill();
-          if (n.hollow) {
-            ctx.lineWidth = 1.1;
-            ctx.strokeStyle = color;
-            ctx.stroke();
-          }
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(124, 174, 208, " + a.toFixed(3) + ")";
+          ctx.stroke();
         } else {
+          ctx.fillStyle = "rgba(124, 174, 208, " + a.toFixed(3) + ")";
+          ctx.fill();
+        }
+      }
+
+      // Slow ambient micro-pulses across the uniform circuit
+      if (animate) {
+        for (let i = 0; i < ambientPulses.length; i += 1) {
+          const pulse = ambientPulses[i];
+          const track = tracks[pulse.trackIndex];
+          pulse.dist += pulse.speed * pulse.dir * dt;
+          if (pulse.dir > 0 && pulse.dist > track.totalLen + pulse.tail) {
+            pulse.dist = -pulse.tail * 0.5;
+          } else if (pulse.dir < 0 && pulse.dist < -pulse.tail) {
+            pulse.dist = track.totalLen + pulse.tail * 0.5;
+          }
+
+          const head = sampleTrack(track, pulse.dist);
+          const tailDist = pulse.dist - pulse.tail * pulse.dir;
+          const tail = sampleTrack(track, tailDist);
+
+          const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+          grad.addColorStop(0, "rgba(96, 178, 218, 0)");
+          grad.addColorStop(0.75, "rgba(104, 186, 224, 0.22)");
+          grad.addColorStop(1, "rgba(176, 226, 248, 0.45)");
+
           ctx.beginPath();
-          ctx.arc(n.x, n.y, n.r + n.glow * 0.45, 0, Math.PI * 2);
-          if (n.hollow) {
-            ctx.fillStyle = "#111317";
-            ctx.fill();
-            ctx.lineWidth = 1.1;
-            ctx.strokeStyle = color;
-            ctx.stroke();
-          } else {
-            ctx.fillStyle = color;
+          for (let s = 0; s <= 6; s += 1) {
+            const pt = sampleTrack(track, tailDist + ((pulse.dist - tailDist) * s) / 6);
+            if (s === 0) {
+              ctx.moveTo(pt.x, pt.y);
+            } else {
+              ctx.lineTo(pt.x, pt.y);
+            }
+          }
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = grad;
+          ctx.stroke();
+
+          if (pulse.dist >= 0 && pulse.dist <= track.totalLen) {
+            ctx.beginPath();
+            ctx.arc(head.x, head.y, 1.5, 0, Math.PI * 2);
+            ctx.fillStyle = "rgba(196, 236, 252, 0.52)";
             ctx.fill();
           }
         }
       }
 
-      if (!animate) {
-        return;
+      // 2. Hover-revealed 5-stage vertical product pipeline in free side margins
+      const leftMarginW = Math.max(0, shellRect.left);
+      const rightMarginX = shellRect.right;
+      const rightMarginW = Math.max(0, width - rightMarginX);
+
+      const hoveringLeft =
+        pointer.active && !overTerminal && pointer.targetX < shellRect.left + 12 && leftMarginW >= 52;
+      const hoveringRight =
+        pointer.active && !overTerminal && pointer.targetX > shellRect.right - 12 && rightMarginW >= 52;
+
+      const targetLeft = hoveringLeft ? 1 : 0;
+      const targetRight = hoveringRight ? 1 : 0;
+
+      sideState.left.reveal += (targetLeft - sideState.left.reveal) * 0.08;
+      sideState.right.reveal += (targetRight - sideState.right.reveal) * 0.08;
+
+      if (animate) {
+        if (sideState.left.reveal > 0.01) {
+          sideState.left.phase += dt * 1.45;
+        }
+        if (sideState.right.reveal > 0.01) {
+          sideState.right.phase += dt * 1.45;
+        }
       }
 
-      // Slow ambient micro-pulses
-      for (let i = 0; i < ambientPulses.length; i += 1) {
-        const ap = ambientPulses[i];
-        ap.t += ap.speed * ap.dir * dt;
-        if (ap.t > 1.15 || ap.t < -0.15) {
-          ap.edgeIndex = (ap.edgeIndex + 3) % edges.length;
-          ap.dir = ap.edgeIndex % 2 === 0 ? 1 : -1;
-          ap.t = ap.dir > 0 ? 0 : 1;
-        }
-        const pts = edgePaths[ap.edgeIndex];
-        if (!pts) {
-          continue;
-        }
-        const cur = samplePolyline(pts, ap.t);
-        const vis = terminalVisibility(cur.x, cur.y);
-        if (vis > 0.05 && ap.t >= 0 && ap.t <= 1) {
-          drawPacketOnEdge(pts, ap.t, ap.dir, 0.58, vis);
-        }
-      }
-
-      // Hover-triggered burst packets on connected constellation edges
-      for (let i = burstPulses.length - 1; i >= 0; i -= 1) {
-        const bp = burstPulses[i];
-        bp.t += bp.speed * bp.dir * dt;
-        if (bp.t > 1.05 || bp.t < -0.05) {
-          burstPulses.splice(i, 1);
-          continue;
-        }
-        const pts = edgePaths[bp.edgeIndex];
-        if (!pts) {
-          burstPulses.splice(i, 1);
-          continue;
-        }
-        const cur = samplePolyline(pts, bp.t);
-        const vis = terminalVisibility(cur.x, cur.y);
-        if (vis > 0.05) {
-          drawPacketOnEdge(pts, bp.t, bp.dir, 0.92, vis);
-        }
-      }
+      drawVerticalPipeline(leftMarginW * 0.5, leftMarginW, sideState.left, animate);
+      drawVerticalPipeline(rightMarginX + rightMarginW * 0.5, rightMarginW, sideState.right, animate);
     }
 
     function stopLoop() {
