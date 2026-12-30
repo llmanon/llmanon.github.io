@@ -196,12 +196,13 @@ Log of architectural decisions maintained across validated milestones.
 
 ---
 
-## ADR-017 — Isolated, Reversible DevOps Pipeline Canvas Background
+## ADR-017 — Isolated, Reversible DevOps Pipeline Constellation Background
 - **Date**: 2026-12-30
 - **Status**: Accepted (reversible UI experiment)
-- **Context**: Testing a subtle ambient DevOps pipeline background (dark rails, micro-nodes, slow steel-cyan pulses, damped mouse halo) behind the matte-black terminals without degrading readability, CPU usage, or RAM-only/CSP guarantees.
+- **Context**: Testing a subtle ambient DevOps pipeline constellation background (CI/CD node clusters of circles/diamonds linked by orthogonal/45-degree elbowed edges, damped pointer awakening, connected-edge packet bursts, subtle micro-displacement, and smooth terminal-rim attenuation) behind the matte-black terminals without degrading readability, CPU usage, or RAM-only/CSP guarantees.
 - **Decision**:
   - Mount `<canvas id="bg-pipeline" aria-hidden="true">` fixed at `z-index: 0` behind `.app-shell` (`z-index: 1`) with `pointer-events: none`.
+  - Anchor constellation clusters across visible anthracite regions (margins, top/footer bands, inter-terminal strip) with smooth visibility fade around `#input-shell` and `.output-shell`.
   - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`.
-  - Automatically pause on `document.hidden` (`visibilitychange`) and disable motion on `prefers-reduced-motion: reduce`, with zero storage/network APIs and zero inline styles.
+  - Automatically pause on `document.hidden` (`visibilitychange`) and render static resting geometry on `prefers-reduced-motion: reduce`, with zero storage/network APIs and zero inline styles.
 - **Consequences**: Zero impact on terminal legibility or functionality; can be disabled or reverted in seconds.

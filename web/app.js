@@ -752,7 +752,7 @@
     outputView.textContent = "";
   });
 
-  // Isolated & reversible DevOps pipeline background animation
+  // Isolated & reversible DevOps pipeline constellation background
   // Set ENABLE_BG_PIPELINE = false (or <body data-bg-anim="off">) to disable instantly.
   const ENABLE_BG_PIPELINE = true;
 
@@ -774,15 +774,22 @@
         ? window.matchMedia("(prefers-reduced-motion: reduce)")
         : null;
 
+    const outputShellEl = document.querySelector(".output-shell");
+
     let width = 0;
     let height = 0;
     let dpr = 1;
     let rafId = null;
     let lastTime = 0;
+    let elapsed = 0;
     let resizeTimer = null;
-    let tracks = [];
+
+    let terminalRects = [];
     let nodes = [];
-    let pulses = [];
+    let edges = [];
+    let ambientPulses = [];
+    let burstPulses = [];
+    let ringFlashes = [];
 
     const pointer = {
       active: false,
@@ -793,7 +800,6 @@
       alpha: 0,
     };
 
-    // Deterministic lightweight PRNG so rails look balanced without random jitter on reload
     function createRng(seed) {
       let s = seed >>> 0;
       return function () {
@@ -802,89 +808,304 @@
       };
     }
 
-    function buildGeometry() {
-      const rand = createRng(42071);
-      tracks = [];
-      nodes = [];
-      pulses = [];
-
-      const rowCount = Math.max(7, Math.min(14, Math.round(height / 76)));
-      const verticalStep = height / (rowCount + 1);
-
-      for (let i = 0; i < rowCount; i += 1) {
-        const baseY = Math.round(verticalStep * (i + 1) + (rand() - 0.5) * 14);
-        const jogCount = rand() > 0.35 ? 2 : 1;
-        const pts = [{ x: -24, y: baseY }];
-        let curY = baseY;
-
-        for (let j = 0; j < jogCount; j += 1) {
-          const segRatio = (j + 1) / (jogCount + 1);
-          const bendX = Math.round(width * segRatio + (rand() - 0.5) * width * 0.14);
-          const dy = (rand() > 0.5 ? 1 : -1) * (16 + Math.round(rand() * 24));
-          const jogW = Math.abs(dy);
-          pts.push({ x: bendX - jogW * 0.5, y: curY });
-          curY = Math.max(18, Math.min(height - 18, curY + dy));
-          pts.push({ x: bendX + jogW * 0.5, y: curY });
+    function refreshTerminalRects() {
+      terminalRects = [];
+      const els = [inputShell, outputShellEl];
+      for (let i = 0; i < els.length; i += 1) {
+        if (!els[i]) {
+          continue;
         }
-        pts.push({ x: width + 24, y: curY });
-
-        // Precompute cumulative segment lengths for smooth constant-speed pulses
-        const cumLen = [0];
-        let totalLen = 0;
-        for (let p = 1; p < pts.length; p += 1) {
-          const dx = pts[p].x - pts[p - 1].x;
-          const dy = pts[p].y - pts[p - 1].y;
-          totalLen += Math.hypot(dx, dy);
-          cumLen.push(totalLen);
-        }
-
-        const track = { pts, cumLen, totalLen };
-        tracks.push(track);
-
-        // Place subtle micro-nodes along bends and rail midpoints
-        for (let p = 1; p < pts.length - 1; p += 1) {
-          nodes.push({
-            x: pts[p].x,
-            y: pts[p].y,
-            r: p % 2 === 1 ? 2.6 : 1.9,
-            hollow: p % 2 === 1,
-          });
-        }
-        const midX = Math.round(width * (0.12 + rand() * 0.76));
-        const midY = pts[0].y;
-        if (Math.abs(midX - pts[1].x) > 40) {
-          nodes.push({ x: midX, y: midY, r: 2.0, hollow: false });
-        }
-
-        // 1 to 2 slow pulses per track
-        const pulseCount = i % 3 === 0 ? 2 : 1;
-        for (let k = 0; k < pulseCount; k += 1) {
-          pulses.push({
-            trackIndex: i,
-            dist: rand() * totalLen,
-            speed: 24 + rand() * 26,
-            tail: 52 + rand() * 34,
-            dir: i % 2 === 0 ? 1 : -1,
+        const r = els[i].getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          terminalRects.push({
+            left: r.left,
+            top: r.top,
+            right: r.right,
+            bottom: r.bottom,
           });
         }
       }
     }
 
-    function sampleTrack(track, dist) {
-      const clamped = Math.max(0, Math.min(track.totalLen, dist));
-      const pts = track.pts;
-      const cum = track.cumLen;
-      for (let i = 1; i < cum.length; i += 1) {
-        if (clamped <= cum[i] || i === cum.length - 1) {
-          const segLen = Math.max(0.0001, cum[i] - cum[i - 1]);
-          const t = (clamped - cum[i - 1]) / segLen;
-          return {
-            x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
-            y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t,
-          };
+    function distToRect(x, y, r) {
+      const dx = x < r.left ? r.left - x : x > r.right ? x - r.right : 0;
+      const dy = y < r.top ? r.top - y : y > r.bottom ? y - r.bottom : 0;
+      return Math.hypot(dx, dy);
+    }
+
+    // Smooth visibility attenuation near terminal edges so text legibility is never affected
+    function terminalVisibility(x, y) {
+      if (terminalRects.length === 0) {
+        return 1;
+      }
+      let minDist = Infinity;
+      for (let i = 0; i < terminalRects.length; i += 1) {
+        const d = distToRect(x, y, terminalRects[i]);
+        if (d < minDist) {
+          minDist = d;
         }
       }
+      if (minDist <= 0) {
+        return 0;
+      }
+      if (minDist < 16) {
+        return minDist / 16;
+      }
+      return 1;
+    }
+
+    function isInsideTerminal(x, y) {
+      for (let i = 0; i < terminalRects.length; i += 1) {
+        const r = terminalRects[i];
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    // Build orthogonal + 45-degree chamfered elbow polyline between two nodes
+    function getElbowPoints(ax, ay, bx, by, bendDir) {
+      const dx = bx - ax;
+      const dy = by - ay;
+      if (Math.abs(dx) < 2 || Math.abs(dy) < 2) {
+        return [
+          { x: ax, y: ay },
+          { x: bx, y: by },
+        ];
+      }
+      const jog = Math.min(Math.abs(dx) * 0.45, Math.abs(dy), 26);
+      const sx = dx >= 0 ? 1 : -1;
+      const sy = dy >= 0 ? 1 : -1;
+
+      if (bendDir >= 0) {
+        const midX = ax + dx * 0.52;
+        return [
+          { x: ax, y: ay },
+          { x: midX - sx * jog * 0.5, y: ay },
+          { x: midX + sx * jog * 0.5, y: ay + sy * jog },
+          { x: midX + sx * jog * 0.5, y: by },
+          { x: bx, y: by },
+        ];
+      }
+      const midY = ay + dy * 0.52;
+      return [
+        { x: ax, y: ay },
+        { x: ax, y: midY - sy * jog * 0.5 },
+        { x: ax + sx * jog, y: midY + sy * jog * 0.5 },
+        { x: bx, y: midY + sy * jog * 0.5 },
+        { x: bx, y: by },
+      ];
+    }
+
+    function samplePolyline(pts, t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      let total = 0;
+      const segs = [];
+      for (let i = 1; i < pts.length; i += 1) {
+        const l = Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
+        segs.push(l);
+        total += l;
+      }
+      if (total < 0.001) {
+        return pts[0];
+      }
+      let target = clamped * total;
+      for (let i = 0; i < segs.length; i += 1) {
+        if (target <= segs[i] || i === segs.length - 1) {
+          const frac = segs[i] > 0.0001 ? target / segs[i] : 0;
+          return {
+            x: pts[i].x + (pts[i + 1].x - pts[i].x) * frac,
+            y: pts[i].y + (pts[i + 1].y - pts[i].y) * frac,
+          };
+        }
+        target -= segs[i];
+      }
       return pts[pts.length - 1];
+    }
+
+    function buildConstellation() {
+      refreshTerminalRects();
+      const rand = createRng(91817);
+      nodes = [];
+      edges = [];
+      ambientPulses = [];
+      burstPulses = [];
+      ringFlashes = [];
+
+      const topRect = terminalRects[0] || { left: 18, right: width - 18, top: 68, bottom: height * 0.48 };
+      const botRect = terminalRects[1] || { left: 18, right: width - 18, top: height * 0.54, bottom: height - 52 };
+
+      const leftMarginW = Math.max(0, topRect.left);
+      const rightMarginX = topRect.right;
+      const rightMarginW = Math.max(0, width - rightMarginX);
+      const midBandY = (topRect.bottom + botRect.top) * 0.5;
+      const topBandY = Math.max(18, topRect.top * 0.42);
+      const botBandY = Math.min(height - 16, botRect.bottom + (height - botRect.bottom) * 0.52);
+
+      // Anchor constellation islands in visible anthracite regions (margins, top, inter-terminal, footer)
+      const anchors = [
+        { cx: width * 0.24, cy: topBandY, rx: width * 0.14, ry: 12, count: 5 },
+        { cx: width * 0.74, cy: topBandY, rx: width * 0.15, ry: 12, count: 5 },
+        { cx: width * 0.22, cy: midBandY, rx: width * 0.14, ry: 14, count: 5 },
+        { cx: width * 0.52, cy: midBandY, rx: width * 0.13, ry: 14, count: 5 },
+        { cx: width * 0.82, cy: midBandY, rx: width * 0.12, ry: 14, count: 5 },
+        { cx: width * 0.18, cy: botBandY, rx: width * 0.13, ry: 14, count: 5 },
+        { cx: width * 0.82, cy: botBandY, rx: width * 0.13, ry: 14, count: 5 },
+      ];
+
+      if (leftMarginW >= 44) {
+        anchors.push({ cx: leftMarginW * 0.5, cy: height * 0.28, rx: leftMarginW * 0.36, ry: height * 0.14, count: 6 });
+        anchors.push({ cx: leftMarginW * 0.5, cy: height * 0.72, rx: leftMarginW * 0.36, ry: height * 0.14, count: 6 });
+      }
+      if (rightMarginW >= 44) {
+        anchors.push({ cx: rightMarginX + rightMarginW * 0.5, cy: height * 0.28, rx: rightMarginW * 0.36, ry: height * 0.14, count: 6 });
+        anchors.push({ cx: rightMarginX + rightMarginW * 0.5, cy: height * 0.72, rx: rightMarginW * 0.36, ry: height * 0.14, count: 6 });
+      }
+
+      const clusterRanges = [];
+
+      for (let c = 0; c < anchors.length; c += 1) {
+        const a = anchors[c];
+        const startIdx = nodes.length;
+        for (let k = 0; k < a.count; k += 1) {
+          const frac = a.count > 1 ? k / (a.count - 1) - 0.5 : 0;
+          const bx = Math.max(12, Math.min(width - 12, a.cx + frac * a.rx * 1.8 + (rand() - 0.5) * 26));
+          const by = Math.max(10, Math.min(height - 10, a.cy + (rand() - 0.5) * a.ry * 1.9));
+          nodes.push({
+            id: nodes.length,
+            cluster: c,
+            baseX: bx,
+            baseY: by,
+            x: bx,
+            y: by,
+            ox: 0,
+            oy: 0,
+            shape: k % 3 === 0 ? "diamond" : "circle",
+            r: k % 3 === 0 ? 2.7 : 2.1 + rand() * 0.8,
+            hollow: k % 2 === 0,
+            glow: 0,
+            lastFlashAt: -10,
+            adjEdges: [],
+          });
+        }
+        clusterRanges.push({ start: startIdx, end: nodes.length });
+
+        // Connect nodes inside each cluster into an infra/CI-CD DAG mesh
+        for (let i = startIdx; i < nodes.length - 1; i += 1) {
+          const nextIdx = i + 1;
+          const edgeIdx = edges.length;
+          edges.push({
+            a: i,
+            b: nextIdx,
+            bendDir: (i + c) % 2 === 0 ? 1 : -1,
+            flash: 0,
+          });
+          nodes[i].adjEdges.push(edgeIdx);
+          nodes[nextIdx].adjEdges.push(edgeIdx);
+
+          // Occasional parallel branch edge for DAG feel
+          if (i + 2 < nodes.length && rand() > 0.52) {
+            const branchIdx = edges.length;
+            edges.push({
+              a: i,
+              b: i + 2,
+              bendDir: -1,
+              flash: 0,
+            });
+            nodes[i].adjEdges.push(branchIdx);
+            nodes[i + 2].adjEdges.push(branchIdx);
+          }
+        }
+      }
+
+      // Add a few sparse inter-cluster pipeline bridges
+      for (let c = 0; c < clusterRanges.length - 1; c += 1) {
+        const fromIdx = clusterRanges[c].end - 1;
+        const toIdx = clusterRanges[c + 1].start;
+        const dist = Math.hypot(
+          nodes[toIdx].baseX - nodes[fromIdx].baseX,
+          nodes[toIdx].baseY - nodes[fromIdx].baseY
+        );
+        if (dist < width * 0.34) {
+          const bridgeIdx = edges.length;
+          edges.push({
+            a: fromIdx,
+            b: toIdx,
+            bendDir: c % 2 === 0 ? 1 : -1,
+            flash: 0,
+          });
+          nodes[fromIdx].adjEdges.push(bridgeIdx);
+          nodes[toIdx].adjEdges.push(bridgeIdx);
+        }
+      }
+
+      // Slow ambient micro-pulses across selected edges
+      const pulseTarget = Math.min(10, Math.max(5, Math.floor(edges.length / 5)));
+      for (let i = 0; i < pulseTarget; i += 1) {
+        ambientPulses.push({
+          edgeIndex: Math.floor((i * edges.length) / pulseTarget),
+          t: rand(),
+          speed: 0.16 + rand() * 0.16,
+          dir: i % 2 === 0 ? 1 : -1,
+        });
+      }
+    }
+
+    function spawnNodeBurst(node) {
+      if (burstPulses.length >= 24) {
+        return;
+      }
+      ringFlashes.push({
+        nodeIndex: node.id,
+        age: 0,
+        duration: 0.72,
+      });
+
+      const limit = Math.min(2, node.adjEdges.length);
+      for (let i = 0; i < limit; i += 1) {
+        const edgeIdx = node.adjEdges[i];
+        const edge = edges[edgeIdx];
+        edge.flash = Math.min(1, edge.flash + 0.75);
+        burstPulses.push({
+          edgeIndex: edgeIdx,
+          t: edge.a === node.id ? 0 : 1,
+          dir: edge.a === node.id ? 1 : -1,
+          speed: 0.95 + (i * 0.2),
+          life: 1,
+        });
+      }
+    }
+
+    function drawPacketOnEdge(pts, t, dir, intensity, fade) {
+      const trailSpan = 0.22;
+      const tTail = Math.max(0, Math.min(1, t - trailSpan * dir));
+      const head = samplePolyline(pts, t);
+      const tail = samplePolyline(pts, tTail);
+
+      const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+      grad.addColorStop(0, "rgba(86, 178, 222, 0)");
+      grad.addColorStop(0.7, "rgba(104, 194, 234, " + (0.42 * intensity * fade).toFixed(4) + ")");
+      grad.addColorStop(1, "rgba(196, 238, 255, " + (0.78 * intensity * fade).toFixed(4) + ")");
+
+      ctx.beginPath();
+      const segs = 5;
+      for (let s = 0; s <= segs; s += 1) {
+        const pt = samplePolyline(pts, tTail + ((t - tTail) * s) / segs);
+        if (s === 0) {
+          ctx.moveTo(pt.x, pt.y);
+        } else {
+          ctx.lineTo(pt.x, pt.y);
+        }
+      }
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = grad;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 1.8, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(205, 240, 255, " + (0.82 * intensity * fade).toFixed(4) + ")";
+      ctx.fill();
     }
 
     function resizeCanvas() {
@@ -894,151 +1115,220 @@
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      buildGeometry();
+      buildConstellation();
     }
 
-    function drawFrame(dt, animatePulses) {
+    function drawFrame(dt, animate) {
       ctx.clearRect(0, 0, width, height);
+      elapsed += dt;
 
-      // Smooth damped pointer interpolation (lerp)
-      const targetAlpha = pointer.active ? 1 : 0;
-      pointer.alpha += (targetAlpha - pointer.alpha) * 0.06;
+      // Damped pointer interpolation (lerp), attenuated when typing inside a terminal
+      const pointerInTerm = pointer.active && isInsideTerminal(pointer.targetX, pointer.targetY);
+      const targetAlpha = pointer.active ? (pointerInTerm ? 0.18 : 1) : 0;
+      pointer.alpha += (targetAlpha - pointer.alpha) * 0.08;
       if (pointer.active) {
         if (pointer.x < -1000) {
           pointer.x = pointer.targetX;
           pointer.y = pointer.targetY;
         } else {
-          pointer.x += (pointer.targetX - pointer.x) * 0.07;
-          pointer.y += (pointer.targetY - pointer.y) * 0.07;
+          pointer.x += (pointer.targetX - pointer.x) * 0.09;
+          pointer.y += (pointer.targetY - pointer.y) * 0.09;
         }
       }
 
-      // Soft ambient steel-cyan halo near pointer
-      if (pointer.alpha > 0.01) {
-        const halo = ctx.createRadialGradient(
-          pointer.x,
-          pointer.y,
-          0,
-          pointer.x,
-          pointer.y,
-          190
-        );
-        halo.addColorStop(0, "rgba(78, 168, 212, " + (0.065 * pointer.alpha).toFixed(4) + ")");
-        halo.addColorStop(1, "rgba(78, 168, 212, 0)");
+      // Soft radial steel-cyan wake around cursor (only in visible anthracite space)
+      const pointerVis = pointer.alpha > 0.02 ? terminalVisibility(pointer.x, pointer.y) : 0;
+      if (pointer.alpha * pointerVis > 0.015) {
+        const haloAlpha = 0.075 * pointer.alpha * pointerVis;
+        const halo = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 185);
+        halo.addColorStop(0, "rgba(82, 174, 218, " + haloAlpha.toFixed(4) + ")");
+        halo.addColorStop(1, "rgba(82, 174, 218, 0)");
         ctx.fillStyle = halo;
-        ctx.fillRect(pointer.x - 190, pointer.y - 190, 380, 380);
+        ctx.fillRect(pointer.x - 185, pointer.y - 185, 370, 370);
       }
 
-      // Draw pipeline rails
-      ctx.lineWidth = 1;
-      for (let i = 0; i < tracks.length; i += 1) {
-        const pts = tracks[i].pts;
+      // Update node glow & gentle organic micro-displacement (max ~4.5 px, eased return)
+      const radius = 195;
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        let targetOx = 0;
+        let targetOy = 0;
+        let targetGlow = 0;
+
+        if (animate && pointer.alpha > 0.02) {
+          const dx = n.baseX - pointer.x;
+          const dy = n.baseY - pointer.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist < radius && dist > 0.5) {
+            const prox = (1 - dist / radius) * pointer.alpha;
+            targetGlow = prox;
+            const push = prox * prox * 4.5;
+            targetOx = (dx / dist) * push;
+            targetOy = (dy / dist) * push;
+
+            if (
+              prox > 0.42 &&
+              terminalVisibility(n.baseX, n.baseY) > 0.25 &&
+              elapsed - n.lastFlashAt > 1.15
+            ) {
+              n.lastFlashAt = elapsed;
+              spawnNodeBurst(n);
+            }
+          }
+        }
+
+        n.ox += (targetOx - n.ox) * 0.09;
+        n.oy += (targetOy - n.oy) * 0.09;
+        n.glow += (targetGlow - n.glow) * 0.12;
+        n.x = n.baseX + n.ox;
+        n.y = n.baseY + n.oy;
+      }
+
+      // Precompute live edge polylines and draw orthogonal/elbowed infra links
+      const edgePaths = new Array(edges.length);
+      for (let i = 0; i < edges.length; i += 1) {
+        const e = edges[i];
+        const na = nodes[e.a];
+        const nb = nodes[e.b];
+        const pts = getElbowPoints(na.x, na.y, nb.x, nb.y, e.bendDir);
+        edgePaths[i] = pts;
+
+        e.flash = Math.max(0, e.flash - dt * 1.15);
+
+        const mid = samplePolyline(pts, 0.5);
+        const vis = Math.max(
+          terminalVisibility(na.x, na.y),
+          terminalVisibility(nb.x, nb.y),
+          terminalVisibility(mid.x, mid.y)
+        );
+        if (vis <= 0.02) {
+          continue;
+        }
+
+        const glow = Math.max(na.glow, nb.glow, e.flash * 0.85);
+        const alpha = (0.13 + glow * 0.38) * vis;
+
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y);
         for (let p = 1; p < pts.length; p += 1) {
           ctx.lineTo(pts[p].x, pts[p].y);
         }
-        ctx.strokeStyle = "rgba(108, 138, 168, 0.14)";
+        ctx.lineWidth = 1 + glow * 0.45;
+        ctx.strokeStyle =
+          glow > 0.1
+            ? "rgba(104, 188, 226, " + alpha.toFixed(4) + ")"
+            : "rgba(96, 128, 160, " + alpha.toFixed(4) + ")";
         ctx.stroke();
-
-        // Gentle pointer-proximity rail awakening
-        if (pointer.alpha > 0.02) {
-          let minDy = Infinity;
-          for (let p = 0; p < pts.length; p += 1) {
-            const dy = Math.abs(pts[p].y - pointer.y);
-            if (dy < minDy) {
-              minDy = dy;
-            }
-          }
-          if (minDy < 140) {
-            const boost = (1 - minDy / 140) * pointer.alpha;
-            const grad = ctx.createRadialGradient(
-              pointer.x,
-              pointer.y,
-              0,
-              pointer.x,
-              pointer.y,
-              180
-            );
-            grad.addColorStop(0, "rgba(104, 188, 224, " + (0.34 * boost).toFixed(4) + ")");
-            grad.addColorStop(1, "rgba(104, 188, 224, 0)");
-            ctx.strokeStyle = grad;
-            ctx.stroke();
-          }
-        }
       }
 
-      // Draw junction micro-nodes
+      // Draw expanding micro-ring flashes on awakened nodes
+      for (let i = ringFlashes.length - 1; i >= 0; i -= 1) {
+        const rf = ringFlashes[i];
+        rf.age += dt;
+        if (rf.age >= rf.duration) {
+          ringFlashes.splice(i, 1);
+          continue;
+        }
+        const n = nodes[rf.nodeIndex];
+        const vis = terminalVisibility(n.x, n.y);
+        if (vis <= 0.02) {
+          continue;
+        }
+        const p = rf.age / rf.duration;
+        const r = n.r + 2 + p * 11;
+        const a = (1 - p) * 0.42 * vis;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = "rgba(130, 208, 240, " + a.toFixed(4) + ")";
+        ctx.stroke();
+      }
+
+      // Draw constellation nodes (circles & 45-degree rotated diamonds)
       for (let i = 0; i < nodes.length; i += 1) {
         const n = nodes[i];
-        let proximity = 0;
-        if (pointer.alpha > 0.02) {
-          const d = Math.hypot(n.x - pointer.x, n.y - pointer.y);
-          if (d < 170) {
-            proximity = (1 - d / 170) * pointer.alpha;
-          }
+        const vis = terminalVisibility(n.x, n.y);
+        if (vis <= 0.02) {
+          continue;
         }
-        const alpha = 0.22 + proximity * 0.42;
-        ctx.beginPath();
-        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
-        if (n.hollow) {
-          ctx.fillStyle = "#111317";
+        const alpha = (0.24 + n.glow * 0.56) * vis;
+        const color =
+          n.glow > 0.12
+            ? "rgba(148, 216, 246, " + alpha.toFixed(4) + ")"
+            : "rgba(116, 150, 184, " + alpha.toFixed(4) + ")";
+
+        if (n.shape === "diamond") {
+          const s = n.r + n.glow * 0.6;
+          ctx.beginPath();
+          ctx.moveTo(n.x, n.y - s);
+          ctx.lineTo(n.x + s, n.y);
+          ctx.lineTo(n.x, n.y + s);
+          ctx.lineTo(n.x - s, n.y);
+          ctx.closePath();
+          ctx.fillStyle = n.hollow ? "#111317" : color;
           ctx.fill();
-          ctx.lineWidth = 1.1;
-          ctx.strokeStyle = "rgba(128, 178, 212, " + alpha.toFixed(3) + ")";
-          ctx.stroke();
+          if (n.hollow) {
+            ctx.lineWidth = 1.1;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+          }
         } else {
-          ctx.fillStyle = "rgba(128, 178, 212, " + alpha.toFixed(3) + ")";
-          ctx.fill();
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r + n.glow * 0.45, 0, Math.PI * 2);
+          if (n.hollow) {
+            ctx.fillStyle = "#111317";
+            ctx.fill();
+            ctx.lineWidth = 1.1;
+            ctx.strokeStyle = color;
+            ctx.stroke();
+          } else {
+            ctx.fillStyle = color;
+            ctx.fill();
+          }
         }
       }
 
-      if (!animatePulses) {
+      if (!animate) {
         return;
       }
 
-      // Advance and draw slow steel-cyan micro-pulses along rails
-      for (let i = 0; i < pulses.length; i += 1) {
-        const pulse = pulses[i];
-        const track = tracks[pulse.trackIndex];
-        pulse.dist += pulse.speed * pulse.dir * dt;
-        if (pulse.dir > 0 && pulse.dist > track.totalLen + pulse.tail) {
-          pulse.dist = -pulse.tail * 0.5;
-        } else if (pulse.dir < 0 && pulse.dist < -pulse.tail) {
-          pulse.dist = track.totalLen + pulse.tail * 0.5;
+      // Slow ambient micro-pulses
+      for (let i = 0; i < ambientPulses.length; i += 1) {
+        const ap = ambientPulses[i];
+        ap.t += ap.speed * ap.dir * dt;
+        if (ap.t > 1.15 || ap.t < -0.15) {
+          ap.edgeIndex = (ap.edgeIndex + 3) % edges.length;
+          ap.dir = ap.edgeIndex % 2 === 0 ? 1 : -1;
+          ap.t = ap.dir > 0 ? 0 : 1;
         }
-
-        const head = sampleTrack(track, pulse.dist);
-        const tailDist = pulse.dist - pulse.tail * pulse.dir;
-        const tail = sampleTrack(track, tailDist);
-
-        // Draw segmented pulse trail following bends
-        const steps = 6;
-        const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
-        grad.addColorStop(0, "rgba(88, 174, 214, 0)");
-        grad.addColorStop(0.75, "rgba(96, 184, 224, 0.34)");
-        grad.addColorStop(1, "rgba(176, 228, 248, 0.62)");
-
-        ctx.beginPath();
-        for (let s = 0; s <= steps; s += 1) {
-          const sampleD = tailDist + ((pulse.dist - tailDist) * s) / steps;
-          const pt = sampleTrack(track, sampleD);
-          if (s === 0) {
-            ctx.moveTo(pt.x, pt.y);
-          } else {
-            ctx.lineTo(pt.x, pt.y);
-          }
+        const pts = edgePaths[ap.edgeIndex];
+        if (!pts) {
+          continue;
         }
-        ctx.lineWidth = 1.4;
-        ctx.strokeStyle = grad;
-        ctx.stroke();
+        const cur = samplePolyline(pts, ap.t);
+        const vis = terminalVisibility(cur.x, cur.y);
+        if (vis > 0.05 && ap.t >= 0 && ap.t <= 1) {
+          drawPacketOnEdge(pts, ap.t, ap.dir, 0.58, vis);
+        }
+      }
 
-        // Crisp micro-spark at pulse head
-        if (pulse.dist >= 0 && pulse.dist <= track.totalLen) {
-          ctx.beginPath();
-          ctx.arc(head.x, head.y, 1.8, 0, Math.PI * 2);
-          ctx.fillStyle = "rgba(196, 236, 252, 0.72)";
-          ctx.fill();
+      // Hover-triggered burst packets on connected constellation edges
+      for (let i = burstPulses.length - 1; i >= 0; i -= 1) {
+        const bp = burstPulses[i];
+        bp.t += bp.speed * bp.dir * dt;
+        if (bp.t > 1.05 || bp.t < -0.05) {
+          burstPulses.splice(i, 1);
+          continue;
+        }
+        const pts = edgePaths[bp.edgeIndex];
+        if (!pts) {
+          burstPulses.splice(i, 1);
+          continue;
+        }
+        const cur = samplePolyline(pts, bp.t);
+        const vis = terminalVisibility(cur.x, cur.y);
+        if (vis > 0.05) {
+          drawPacketOnEdge(pts, bp.t, bp.dir, 0.92, vis);
         }
       }
     }
