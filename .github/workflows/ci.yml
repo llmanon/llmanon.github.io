@@ -53,4 +53,4 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS
           unzip -l llmanon-offline.zip
-          unzip -p llmanon-offline.zip llmanon/lancer_llmanon.sh | sh -n
+          unzip -p llmanon-offline.zip llmanon/llmanon-lin.sh | sh -n

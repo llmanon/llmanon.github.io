@@ -1,18 +1,19 @@
-# llmanon — Anon / De-anon LLM (RAM only)
+# llmanon — LLM Anonymizer / Deanonymizer (RAM only)
 
-Anonymiseur / désanonymiseur **100 % RAM-only** pour masquer secrets, tokens, DSN, IP, emails et domaines (`@@TYPE_N@@`, `@@MASKED_N@@`) avant envoi à un LLM, puis réhydrater la réponse en mémoire vive.
+**100% RAM-only** anonymizer and deanonymizer for redacting secrets, tokens, DSNs, IPs, emails, and domains (`@@TYPE_N@@`, `@@MASKED_N@@`) before sending prompts to an LLM, then restoring the response strictly in memory.
 
-## Composants
+## Components
 
-- **Application locale (Python / Tkinter)** → [`src/`](src/)
-  - Script autonome : [`src/llmanon.py`](src/llmanon.py)
-  - Documentation & installation Windows : [`src/README.md`](src/README.md)
-  - Aperçu : [`src/preview.jpg`](src/preview.jpg)
-- **Console web RAM-only (GitHub Pages)** → [`web/`](web/)
-  - Interface statique sombre mate, zéro dépendance externe, CSP stricte, aucun stockage navigateur ni appel réseau.
-  - Accès en ligne : https://llmanon.github.io/
-- **Pack hors-ligne** → [GitHub Releases](https://github.com/llmanon/llmanon.github.io/releases/latest)
+- **Desktop Application (Python / Tkinter)** → [`src/`](src/)
+  - Standalone script: [`src/llmanon.py`](src/llmanon.py)
+  - Documentation & Windows setup: [`src/README.md`](src/README.md)
+  - Preview: [`src/preview.jpg`](src/preview.jpg)
+- **RAM-only Web Console (GitHub Pages)** → [`web/`](web/)
+  - Matte dark static interface, zero external dependencies, strict CSP, no browser storage, no network calls.
+  - Live URL: https://llmanon.github.io/
+- **Offline Bundle** → [GitHub Releases](https://github.com/llmanon/llmanon.github.io/releases/latest)
+  - Ready-to-use `llmanon-offline.zip` (`llmanon.py`, `llmanon-win.bat`, `llmanon-lin.sh`, `README.txt`), standalone `llmanon.py`, and `SHA256SUMS`.
 
-## Gouvernance & garanties
+## Governance & Security Guarantees
 
-Les règles d'architecture, de sécurité (RAM-only, zéro-fuite, zéro donnée client) et le journal des décisions sont maintenus dans [`AGENTS.md`](AGENTS.md), [`.antigravity/config.json`](.antigravity/config.json) et [`.antigravity/DECISIONS.md`](.antigravity/DECISIONS.md).
+Architecture rules, security invariants (RAM-only, zero-leak CSP, zero client data), and Architecture Decision Records are maintained in [`AGENTS.md`](AGENTS.md), [`.antigravity/config.json`](.antigravity/config.json), and [`.antigravity/DECISIONS.md`](.antigravity/DECISIONS.md).

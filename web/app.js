@@ -59,13 +59,13 @@
   function updateCounters() {
     const stats = engine.getStats();
     const label = stats.variableCount === 1 ? "variable" : "variables";
-    statusCounter.textContent = stats.variableCount + " " + label + " en mémoire";
+    statusCounter.textContent = stats.variableCount + " " + label + " in memory";
 
-    exclusionsBtn.textContent = "Exclusions : " + stats.exclusionCount;
+    exclusionsBtn.textContent = "Exclusions: " + stats.exclusionCount;
     exclusionsBtn.classList.toggle("has-exclusions", stats.exclusionCount > 0);
 
     const len = inputText.value.length;
-    inputMeta.textContent = len + " car.";
+    inputMeta.textContent = len + (len === 1 ? " char" : " chars");
   }
 
   function renderExclusionsList() {
@@ -86,7 +86,7 @@
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "btn btn-sm";
-      btn.textContent = "Réintégrer";
+      btn.textContent = "Restore";
       btn.addEventListener("click", () => {
         engine.removeExclusion(value);
         renderExclusionsList();
@@ -103,7 +103,7 @@
     exclusionsList.appendChild(frag);
   }
 
-  // Calcule des plages non chevauchantes par ordre de priorité : manual > excluded > primary
+  // Compute non-overlapping highlight spans by priority: manual > excluded > primary
   function computeHighlightSpans(text, groups) {
     if (!text) {
       return [];
@@ -181,7 +181,7 @@
       frag.appendChild(document.createTextNode(text.slice(cursor)));
     }
 
-    // Assure la même hauteur finale lorsqu'un texte se termine par un retour ligne
+    // Preserve matching scroll height when text ends with a trailing newline
     if (trailingSentinel && text.endsWith("\n")) {
       frag.appendChild(document.createTextNode(" "));
     }
@@ -250,7 +250,7 @@
     }
 
     if (!out) {
-      outputView.textContent = "Le résultat anonymisé ou désanonymisé s'affichera ici.";
+      outputView.textContent = "Anonymized or deanonymized output will appear here.";
       outputView.classList.add("is-empty");
     } else {
       outputView.classList.remove("is-empty");
@@ -315,7 +315,7 @@
     const start = inputText.selectionStart;
     const end = inputText.selectionEnd;
     if (start === end) {
-      showFeedback("Sélectionnez d'abord un extrait dans ENTRÉE.");
+      showFeedback("Select a text span in INPUT first.");
       return;
     }
     const selected = inputText.value.slice(start, end);
@@ -325,7 +325,7 @@
     }
     renderExclusionsList();
     doAnon();
-    showFeedback("Masqué manuellement : " + tok);
+    showFeedback("Manually masked: " + tok);
   }
 
   function resetRam() {
@@ -342,22 +342,22 @@
     }
     renderExclusionsList();
     renderViews();
-    showFeedback("RAM purgée");
+    showFeedback("RAM cleared");
   }
 
   function copyOutput() {
     if (!state.lastOutput) {
-      showFeedback("Aucune sortie à copier.");
+      showFeedback("No output to copy.");
       return;
     }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       navigator.clipboard.writeText(state.lastOutput).then(
-        () => showFeedback("Sortie copiée"),
-        () => showFeedback("Impossible d'accéder au presse-papiers")
+        () => showFeedback("Output copied"),
+        () => showFeedback("Unable to access clipboard")
       );
       return;
     }
-    showFeedback("Copie manuelle requise dans ce navigateur");
+    showFeedback("Manual copy required in this browser");
   }
 
   function syncPanelScroll(source, target) {
@@ -377,7 +377,7 @@
     });
   }
 
-  // Événements ENTRÉE : édition, scroll et clic direct sur surlignage
+  // INPUT events: editing, scrolling, and direct click on highlights
   inputText.addEventListener("input", () => {
     state.inputDirty = true;
     state.inputSpans = [];
@@ -416,7 +416,7 @@
         if (span.kind === "manual") {
           if (engine.removeManual(span.value)) {
             doAnon();
-            showFeedback("Masquage manuel annulé");
+            showFeedback("Manual mask removed");
           }
           return;
         }
@@ -424,7 +424,7 @@
           const excluded = engine.toggleExclusion(span.value);
           renderExclusionsList();
           doAnon();
-          showFeedback(excluded ? "Exclu de la session" : "Réintégré dans la session");
+          showFeedback(excluded ? "Excluded for this session" : "Restored in this session");
           return;
         }
       }
@@ -442,7 +442,7 @@
     }
   });
 
-  // Contrôles
+  // Controls
   btnManual.addEventListener("click", doManual);
   btnAnon.addEventListener("click", doAnon);
   btnDeanon.addEventListener("click", doDeanon);
@@ -462,7 +462,7 @@
     renderViews();
   });
 
-  // Modale exclusions
+  // Exclusions dialog
   exclusionsBtn.addEventListener("click", () => {
     renderExclusionsList();
     if (typeof exclusionsDialog.showModal === "function") {
@@ -487,13 +487,13 @@
     }
   });
 
-  // Purge défensive RAM lors du déchargement (évite toute rétention bfcache)
+  // Defensive RAM wipe on page unload (prevents bfcache retention)
   window.addEventListener("pagehide", () => {
     engine.reset();
     inputText.value = "";
     outputView.textContent = "";
   });
 
-  // État initial propre
+  // Clean initial state
   renderViews();
 })();
