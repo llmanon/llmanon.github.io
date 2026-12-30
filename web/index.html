@@ -35,39 +35,37 @@
 
     <main class="workspace">
       <section class="panel-section" aria-labelledby="input-heading">
-        <div class="terminal-frame">
-          <div class="terminal-header">
-            <div class="terminal-header-left">
-              <h2 id="input-heading" class="terminal-label">INPUT</h2>
-              <span id="input-file-badge" class="file-badge is-hidden"></span>
-            </div>
-            <div class="terminal-header-actions">
-              <span class="panel-meta" id="input-meta">0 chars</span>
-              <input
-                id="file-input"
-                type="file"
-                class="is-hidden"
-                accept=".log,.yaml,.yml,.env,.json,.txt,.cfg,.conf,.ini,.toml,.xml,.csv,.md,.py,.sh,.ps1,.tf,.hcl,.sql,text/*"
-              >
-              <button id="btn-import" type="button" class="pill-btn pill-btn-xs" title="Load a local text/config file into RAM (zero upload)">
-                Import file
-              </button>
-            </div>
+        <div class="panel-tab-row">
+          <div class="panel-tab-left">
+            <h2 id="input-heading" class="terminal-tab">INPUT</h2>
+            <span id="input-file-badge" class="file-badge is-hidden"></span>
           </div>
+        </div>
 
-          <div id="input-shell" class="editor-shell">
-            <div id="input-backdrop" class="editor-backdrop" aria-hidden="true"></div>
-            <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
-              <span class="drop-overlay-label">Drop local file here — read strictly in RAM (zero upload)</span>
-            </div>
-            <textarea
-              id="input-text"
-              class="editor-textarea"
-              spellcheck="false"
-              autocomplete="off"
-              autocapitalize="off"
-              placeholder="Paste sensitive text, drop a .log / .yaml / .env / .json file here, or paste an LLM response with @@TYPE_N@@ tokens..."
-            ></textarea>
+        <div id="input-shell" class="editor-shell">
+          <div id="input-backdrop" class="editor-backdrop" aria-hidden="true"></div>
+          <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+            <span class="drop-overlay-label">Drop local file here — read strictly in RAM (zero upload)</span>
+          </div>
+          <textarea
+            id="input-text"
+            class="editor-textarea"
+            spellcheck="false"
+            autocomplete="off"
+            autocapitalize="off"
+            placeholder="Paste sensitive text, drop a .log / .yaml / .env / .json file here, or paste an LLM response with @@TYPE_N@@ tokens..."
+          ></textarea>
+          <div class="terminal-corner-actions terminal-corner-input">
+            <span class="panel-meta" id="input-meta">0 chars</span>
+            <input
+              id="file-input"
+              type="file"
+              class="is-hidden"
+              accept=".log,.yaml,.yml,.env,.json,.txt,.cfg,.conf,.ini,.toml,.xml,.csv,.md,.py,.sh,.ps1,.tf,.hcl,.sql,text/*"
+            >
+            <button id="btn-import" type="button" class="pill-btn pill-btn-xs" title="Load a local text/config file into RAM (zero upload)">
+              Import file
+            </button>
           </div>
         </div>
       </section>
@@ -116,23 +114,21 @@
       </section>
 
       <section class="panel-section" aria-labelledby="output-heading">
-        <div class="terminal-frame">
-          <div class="terminal-header">
-            <div class="terminal-header-left">
-              <h2 id="output-heading" class="terminal-label">OUTPUT</h2>
-            </div>
-            <div class="terminal-header-actions">
-              <button id="btn-download" type="button" class="pill-btn pill-btn-xs" title="Download output as a local file">
-                Download output
-              </button>
-              <button id="btn-copy" type="button" class="pill-btn pill-btn-xs">
-                Copy output
-              </button>
-            </div>
+        <div class="panel-tab-row">
+          <div class="panel-tab-left">
+            <h2 id="output-heading" class="terminal-tab">OUTPUT</h2>
           </div>
+        </div>
 
-          <div class="output-shell">
-            <pre id="output-view" class="output-view" tabindex="0" aria-label="Output result"></pre>
+        <div class="output-shell">
+          <pre id="output-view" class="output-view" tabindex="0" aria-label="Output result"></pre>
+          <div class="terminal-corner-actions">
+            <button id="btn-download" type="button" class="pill-btn pill-btn-xs" title="Download output as a local file">
+              Download output
+            </button>
+            <button id="btn-copy" type="button" class="pill-btn pill-btn-xs">
+              Copy output
+            </button>
           </div>
         </div>
       </section>
