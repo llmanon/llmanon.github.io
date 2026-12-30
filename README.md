@@ -7,7 +7,6 @@
 - **Desktop Application (Python / Tkinter)** → [`src/`](src/)
   - Standalone script: [`src/llmanon.py`](src/llmanon.py)
   - Documentation & Windows setup: [`src/README.md`](src/README.md)
-  - Preview: [`src/preview.jpg`](src/preview.jpg)
 - **RAM-only Web Console (GitHub Pages)** → [`web/`](web/)
   - Matte dark static interface, zero external dependencies, strict CSP, no browser storage, no network calls.
   - Live URL: https://llmanon.github.io/
