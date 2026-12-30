@@ -1,0 +1,52 @@
+name: CI — Tests & Security Audit
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-audit:
+    name: Rules, RAM-only/CSP audit & offline bundle check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check Python syntax
+        run: python -m py_compile src/llmanon.py scripts/build_offline_bundle.py tests/test_rules.py
+
+      - name: Check web JavaScript syntax
+        run: |
+          node --check web/engine.js
+          node --check web/app.js
+
+      - name: Run unit tests, JS parity and RAM-only/CSP audit
+        run: python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Verify offline bundle build and SHA-256
+        run: |
+          python scripts/build_offline_bundle.py --version ci-check --output-dir dist
+          cd dist
+          sha256sum -c llmanon-offline-ci-check.zip.sha256

@@ -1,0 +1,138 @@
+{
+  "schema_version": "1.0.0",
+  "project": {
+    "name": "llmanon",
+    "repository": "github.com/m4tbc/llmanon",
+    "default_branch": "main",
+    "mode": "devops-iac",
+    "language": "fr"
+  },
+  "governance": {
+    "files": [
+      "AGENTS.md",
+      ".antigravity/config.json",
+      ".antigravity/DECISIONS.md"
+    ],
+    "update_on_validated_step": true,
+    "require_user_validation_between_steps": true
+  },
+  "invariants": {
+    "preserve_existing_files": [
+      "src/llmanon.py",
+      "src/preview.jpg",
+      "src/README.md"
+    ],
+    "ram_only": {
+      "enabled": true,
+      "reset_triggers": [
+        "F5",
+        "Reset RAM"
+      ],
+      "forbidden_web_apis": [
+        "localStorage",
+        "sessionStorage",
+        "indexedDB",
+        "document.cookie",
+        "caches",
+        "fetch",
+        "XMLHttpRequest",
+        "sendBeacon",
+        "WebSocket",
+        "EventSource"
+      ]
+    },
+    "csp": {
+      "strict": true,
+      "allow_inline": false,
+      "required_directives": [
+        "default-src 'none'",
+        "script-src 'self'",
+        "style-src 'self'",
+        "img-src 'self'",
+        "connect-src 'none'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'"
+      ]
+    },
+    "zero_client_data": true,
+    "zero_trackers": true,
+    "token_format": {
+      "source_of_truth": "src/llmanon.py",
+      "auto_pattern": "@@TYPE_N@@",
+      "manual_label": "MASKED",
+      "manual_pattern": "@@MASKED_N@@",
+      "partial_domain_keep_labels": 2,
+      "rule_labels": [
+        "PRIVATE_KEY",
+        "CREDENTIAL_URI",
+        "URL",
+        "ACCESS_KEY",
+        "TOKEN",
+        "SECRET",
+        "ROBOT_USER",
+        "IPV6",
+        "IPV4",
+        "EMAIL",
+        "DOMAIN"
+      ],
+      "emitted_token_labels": [
+        "PRIVATE_KEY",
+        "CRED_USER",
+        "PASSWORD",
+        "HOST",
+        "ACCESS_KEY",
+        "TOKEN",
+        "SECRET",
+        "ROBOT_USER",
+        "IPV6",
+        "IPV4",
+        "EMAIL",
+        "DOMAIN",
+        "DOMAIN_SUFFIX",
+        "MASKED"
+      ]
+    }
+  },
+  "steps": {
+    "current": 3,
+    "awaiting_validation_phrase": null,
+    "plan": [
+      {
+        "id": 1,
+        "name": "Gouvernance et mémoire projet",
+        "status": "completed",
+        "deliverables": [
+          "AGENTS.md",
+          ".antigravity/config.json",
+          ".antigravity/DECISIONS.md"
+        ]
+      },
+      {
+        "id": 2,
+        "name": "Réorganisation src/, console web RAM-only et workflow GitHub Pages",
+        "status": "completed",
+        "deliverables": [
+          "README.md",
+          "web/index.html",
+          "web/styles.css",
+          "web/engine.js",
+          "web/app.js",
+          "web/favicon.svg",
+          ".github/workflows/pages.yml"
+        ]
+      },
+      {
+        "id": 3,
+        "name": "Pack hors-ligne, tests automatisés et CI/Release",
+        "status": "completed",
+        "deliverables": [
+          "scripts/build_offline_bundle.py",
+          "tests/test_rules.py",
+          ".github/workflows/ci.yml",
+          ".github/workflows/release.yml"
+        ]
+      }
+    ]
+  }
+}
