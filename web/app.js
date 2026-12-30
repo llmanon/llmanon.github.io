@@ -791,19 +791,37 @@
     let junctionDots = [];
     let ambientPulses = [];
 
+    const FADE_IN_SECONDS = 1.4;
+    const FADE_OUT_SECONDS = 1.8;
+    const LEAVE_HYSTERESIS_SECONDS = 0.22;
+
     const sideState = {
-      left: { reveal: 0, phase: 0 },
-      right: { reveal: 0, phase: 0 },
+      left: { raw: 0, reveal: 0, phase: 0, lastHoverAt: -10, stageHover: [0, 0, 0, 0, 0] },
+      right: { raw: 0, reveal: 0, phase: 0, lastHoverAt: -10, stageHover: [0, 0, 0, 0, 0] },
     };
 
     const pointer = {
       active: false,
+      lastOutsideAt: -10,
       targetX: -9999,
       targetY: -9999,
       x: -9999,
       y: -9999,
       alpha: 0,
     };
+
+    function smoothstep(t) {
+      const c = Math.max(0, Math.min(1, t));
+      return c * c * (3 - 2 * c);
+    }
+
+    function expApproach(current, target, dt, tau) {
+      if (tau <= 0) {
+        return target;
+      }
+      const k = 1 - Math.exp(-dt / tau);
+      return current + (target - current) * k;
+    }
 
     function refreshLayoutBounds() {
       terminalRects = [];
@@ -840,22 +858,24 @@
       return false;
     }
 
-    // Build an even, symmetrical orthogonal + 45-degree elbow circuit across the entire viewport
+    // Build a slightly denser, symmetrical orthogonal + 45-degree elbow circuit across the viewport
     function buildUniformCircuit() {
       refreshLayoutBounds();
       tracks = [];
       junctionDots = [];
       ambientPulses = [];
 
-      const laneSpacing = 82;
-      const laneCount = Math.max(7, Math.ceil(height / laneSpacing));
+      const laneSpacing = 58;
+      const laneCount = Math.max(10, Math.ceil(height / laneSpacing));
       const yOffset = (height - (laneCount - 1) * laneSpacing) * 0.5;
+      const laneBaseYs = [];
 
       for (let i = 0; i < laneCount; i += 1) {
         const y0 = Math.round(yOffset + i * laneSpacing);
+        laneBaseYs.push(y0);
         const dir = i % 2 === 0 ? 1 : -1;
-        const jog = 22 * dir;
-        const x1 = Math.round(width * (0.22 + (i % 3) * 0.05));
+        const jog = (18 + (i % 3) * 5) * dir;
+        const x1 = Math.round(width * (0.14 + (i % 4) * 0.045));
         const x2 = Math.round(width - x1);
 
         const pts = [
@@ -881,12 +901,12 @@
         }
       }
 
-      // Add subtle vertical orthogonal bus columns spanning top to bottom
-      const colRatios = [0.07, 0.14, 0.34, 0.66, 0.86, 0.93];
+      // Symmetrical orthogonal vertical bus columns spanning top to bottom
+      const colRatios = [0.04, 0.095, 0.16, 0.28, 0.41, 0.59, 0.72, 0.84, 0.905, 0.96];
       for (let c = 0; c < colRatios.length; c += 1) {
         const x0 = Math.round(width * colRatios[c]);
         const jog = (c % 2 === 0 ? 1 : -1) * 18;
-        const midY = Math.round(height * (c % 2 === 0 ? 0.38 : 0.62));
+        const midY = Math.round(height * (c % 3 === 0 ? 0.34 : c % 3 === 1 ? 0.52 : 0.68));
         const pts = [
           { x: x0, y: -24 },
           { x: x0, y: midY - Math.abs(jog) * 0.5 },
@@ -902,19 +922,28 @@
         }
         tracks.push({ pts, cumLen, totalLen });
         junctionDots.push({ x: pts[1].x, y: pts[1].y, hollow: false });
-        junctionDots.push({ x: pts[2].x, y: pts[2].y, hollow: false });
+        junctionDots.push({ x: pts[2].x, y: pts[2].y, hollow: true });
+
+        // Subtle anchor nodes at selected horizontal/vertical intersections
+        for (let l = 0; l < laneBaseYs.length; l += 3) {
+          const ly = laneBaseYs[l];
+          const ix = ly < midY ? x0 : x0 + jog;
+          if (Math.abs(ly - midY) > 26) {
+            junctionDots.push({ x: ix, y: ly, hollow: (c + l) % 2 === 0 });
+          }
+        }
       }
 
-      // Sparse slow micro-pulses gliding uniformly across the whole circuit
-      const pulseCount = Math.min(10, tracks.length);
+      // Rare, slow ambient micro-pulses (calm drift, never busy)
+      const pulseCount = Math.min(5, tracks.length);
       for (let i = 0; i < pulseCount; i += 1) {
-        const trackIndex = Math.floor((i * tracks.length) / pulseCount);
+        const trackIndex = Math.floor(((i + 0.5) * tracks.length) / pulseCount);
         const tr = tracks[trackIndex];
         ambientPulses.push({
           trackIndex,
-          dist: ((i * 0.37) % 1) * tr.totalLen,
-          speed: 26 + (i % 4) * 7,
-          tail: 56 + (i % 3) * 14,
+          dist: ((i * 0.41) % 1) * tr.totalLen,
+          speed: 14 + (i % 3) * 4,
+          tail: 64 + (i % 2) * 18,
           dir: i % 2 === 0 ? 1 : -1,
         });
       }
@@ -1034,7 +1063,7 @@
     }
 
     // Vertical 5-stage product pipeline revealed smoothly on margin hover
-    function drawVerticalPipeline(centerX, availWidth, stateObj, animate) {
+    function drawVerticalPipeline(centerX, availWidth, stateObj, dt, animate) {
       if (stateObj.reveal <= 0.01 || availWidth < 52) {
         return;
       }
@@ -1099,16 +1128,17 @@
         const distStage = Math.abs(cycle - i);
         const stagePulse = distStage < 0.7 ? Math.cos((distStage / 0.7) * Math.PI * 0.5) : 0;
 
-        // Subtle extra sheen when pointer Y passes near this stage
-        let hoverBoost = 0;
-        if (pointer.active) {
+        // Smoothly damped extra sheen when pointer Y passes near this stage
+        let targetHoverBoost = 0;
+        if (pointer.active && pointer.alpha > 0.05) {
           const dy = Math.abs(pointer.y - cy);
-          if (dy < 85) {
-            hoverBoost = (1 - dy / 85) * 0.35;
+          if (dy < 90) {
+            targetHoverBoost = (1 - dy / 90) * 0.34 * pointer.alpha;
           }
         }
+        stateObj.stageHover[i] = expApproach(stateObj.stageHover[i], targetHoverBoost, dt, 0.45);
 
-        const energy = Math.min(1, stagePulse * 0.8 + hoverBoost);
+        const energy = Math.min(1, stagePulse * 0.78 + stateObj.stageHover[i]);
 
         // Soft restrained outer halo on active stage (never aggressive neon)
         if (energy > 0.05) {
@@ -1158,20 +1188,25 @@
       elapsed += dt;
 
       const overTerminal = pointer.active && isInsideTerminal(pointer.targetX, pointer.targetY);
-      const targetPointerAlpha = pointer.active && !overTerminal ? 1 : 0;
-      pointer.alpha += (targetPointerAlpha - pointer.alpha) * 0.08;
+      if (pointer.active && !overTerminal) {
+        pointer.lastOutsideAt = elapsed;
+      }
+      const pointerDesired = elapsed - pointer.lastOutsideAt <= LEAVE_HYSTERESIS_SECONDS ? 1 : 0;
+      const pointerTau = pointerDesired > pointer.alpha ? 0.65 : 0.95;
+      pointer.alpha = expApproach(pointer.alpha, pointerDesired, dt, pointerTau);
+
       if (pointer.active) {
         if (pointer.x < -1000) {
           pointer.x = pointer.targetX;
           pointer.y = pointer.targetY;
         } else {
-          pointer.x += (pointer.targetX - pointer.x) * 0.09;
-          pointer.y += (pointer.targetY - pointer.y) * 0.09;
+          pointer.x = expApproach(pointer.x, pointer.targetX, dt, 0.22);
+          pointer.y = expApproach(pointer.y, pointer.targetY, dt, 0.22);
         }
       }
 
-      // 1. Uniform subtle orthogonal + 45-degree circuit spanning the entire viewport
-      ctx.lineWidth = 1;
+      // 1. Uniform orthogonal + 45-degree circuit spanning the entire viewport (~10.5% resting opacity)
+      ctx.lineWidth = 1.1;
       for (let i = 0; i < tracks.length; i += 1) {
         const pts = tracks[i].pts;
         ctx.beginPath();
@@ -1179,54 +1214,54 @@
         for (let p = 1; p < pts.length; p += 1) {
           ctx.lineTo(pts[p].x, pts[p].y);
         }
-        ctx.strokeStyle = "rgba(116, 150, 184, 0.075)";
+        ctx.strokeStyle = "rgba(118, 154, 188, 0.105)";
         ctx.stroke();
 
-        // Subtle pointer awakening on nearby circuit tracks
-        if (pointer.alpha > 0.02) {
-          const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 170);
-          grad.addColorStop(0, "rgba(108, 188, 224, " + (0.2 * pointer.alpha).toFixed(4) + ")");
+        // Slow, smooth pointer awakening on nearby circuit tracks
+        if (pointer.alpha > 0.015) {
+          const grad = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 185);
+          grad.addColorStop(0, "rgba(108, 188, 224, " + (0.22 * pointer.alpha).toFixed(4) + ")");
           grad.addColorStop(1, "rgba(108, 188, 224, 0)");
           ctx.strokeStyle = grad;
           ctx.stroke();
         }
       }
 
-      // Subtle junction dots at bends
+      // Discreet anchor micro-nodes at bends and intersections
       for (let i = 0; i < junctionDots.length; i += 1) {
         const d = junctionDots[i];
         let prox = 0;
-        if (pointer.alpha > 0.02) {
+        if (pointer.alpha > 0.015) {
           const dist = Math.hypot(d.x - pointer.x, d.y - pointer.y);
-          if (dist < 160) {
-            prox = (1 - dist / 160) * pointer.alpha;
+          if (dist < 175) {
+            prox = (1 - dist / 175) * pointer.alpha;
           }
         }
-        const a = 0.1 + prox * 0.3;
+        const a = 0.16 + prox * 0.32;
         ctx.beginPath();
-        ctx.arc(d.x, d.y, d.hollow ? 2.2 : 1.5, 0, Math.PI * 2);
+        ctx.arc(d.x, d.y, d.hollow ? 2.3 : 1.6, 0, Math.PI * 2);
         if (d.hollow) {
           ctx.fillStyle = "#111317";
           ctx.fill();
-          ctx.lineWidth = 1;
-          ctx.strokeStyle = "rgba(124, 174, 208, " + a.toFixed(3) + ")";
+          ctx.lineWidth = 1.05;
+          ctx.strokeStyle = "rgba(126, 174, 210, " + a.toFixed(3) + ")";
           ctx.stroke();
         } else {
-          ctx.fillStyle = "rgba(124, 174, 208, " + a.toFixed(3) + ")";
+          ctx.fillStyle = "rgba(126, 174, 210, " + a.toFixed(3) + ")";
           ctx.fill();
         }
       }
 
-      // Slow ambient micro-pulses across the uniform circuit
+      // Rare, slow ambient micro-pulses across the uniform circuit
       if (animate) {
         for (let i = 0; i < ambientPulses.length; i += 1) {
           const pulse = ambientPulses[i];
           const track = tracks[pulse.trackIndex];
           pulse.dist += pulse.speed * pulse.dir * dt;
           if (pulse.dir > 0 && pulse.dist > track.totalLen + pulse.tail) {
-            pulse.dist = -pulse.tail * 0.5;
+            pulse.dist = -pulse.tail * 0.6;
           } else if (pulse.dir < 0 && pulse.dist < -pulse.tail) {
-            pulse.dist = track.totalLen + pulse.tail * 0.5;
+            pulse.dist = track.totalLen + pulse.tail * 0.6;
           }
 
           const head = sampleTrack(track, pulse.dist);
@@ -1235,8 +1270,8 @@
 
           const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
           grad.addColorStop(0, "rgba(96, 178, 218, 0)");
-          grad.addColorStop(0.75, "rgba(104, 186, 224, 0.22)");
-          grad.addColorStop(1, "rgba(176, 226, 248, 0.45)");
+          grad.addColorStop(0.75, "rgba(104, 186, 224, 0.18)");
+          grad.addColorStop(1, "rgba(176, 226, 248, 0.36)");
 
           ctx.beginPath();
           for (let s = 0; s <= 6; s += 1) {
@@ -1254,13 +1289,13 @@
           if (pulse.dist >= 0 && pulse.dist <= track.totalLen) {
             ctx.beginPath();
             ctx.arc(head.x, head.y, 1.5, 0, Math.PI * 2);
-            ctx.fillStyle = "rgba(196, 236, 252, 0.52)";
+            ctx.fillStyle = "rgba(196, 236, 252, 0.42)";
             ctx.fill();
           }
         }
       }
 
-      // 2. Hover-revealed 5-stage vertical product pipeline in free side margins
+      // 2. Hover-revealed 5-stage vertical product pipeline with 220ms hysteresis & 1.4s/1.8s eased fade
       const leftMarginW = Math.max(0, shellRect.left);
       const rightMarginX = shellRect.right;
       const rightMarginW = Math.max(0, width - rightMarginX);
@@ -1270,23 +1305,37 @@
       const hoveringRight =
         pointer.active && !overTerminal && pointer.targetX > shellRect.right - 12 && rightMarginW >= 52;
 
-      const targetLeft = hoveringLeft ? 1 : 0;
-      const targetRight = hoveringRight ? 1 : 0;
+      if (hoveringLeft) {
+        sideState.left.lastHoverAt = elapsed;
+      }
+      if (hoveringRight) {
+        sideState.right.lastHoverAt = elapsed;
+      }
 
-      sideState.left.reveal += (targetLeft - sideState.left.reveal) * 0.08;
-      sideState.right.reveal += (targetRight - sideState.right.reveal) * 0.08;
+      const wantLeft = elapsed - sideState.left.lastHoverAt <= LEAVE_HYSTERESIS_SECONDS;
+      const wantRight = elapsed - sideState.right.lastHoverAt <= LEAVE_HYSTERESIS_SECONDS;
+
+      sideState.left.raw = wantLeft
+        ? Math.min(1, sideState.left.raw + dt / FADE_IN_SECONDS)
+        : Math.max(0, sideState.left.raw - dt / FADE_OUT_SECONDS);
+      sideState.right.raw = wantRight
+        ? Math.min(1, sideState.right.raw + dt / FADE_IN_SECONDS)
+        : Math.max(0, sideState.right.raw - dt / FADE_OUT_SECONDS);
+
+      sideState.left.reveal = smoothstep(sideState.left.raw);
+      sideState.right.reveal = smoothstep(sideState.right.raw);
 
       if (animate) {
         if (sideState.left.reveal > 0.01) {
-          sideState.left.phase += dt * 1.45;
+          sideState.left.phase += dt * 0.95;
         }
         if (sideState.right.reveal > 0.01) {
-          sideState.right.phase += dt * 1.45;
+          sideState.right.phase += dt * 0.95;
         }
       }
 
-      drawVerticalPipeline(leftMarginW * 0.5, leftMarginW, sideState.left, animate);
-      drawVerticalPipeline(rightMarginX + rightMarginW * 0.5, rightMarginW, sideState.right, animate);
+      drawVerticalPipeline(leftMarginW * 0.5, leftMarginW, sideState.left, dt, animate);
+      drawVerticalPipeline(rightMarginX + rightMarginW * 0.5, rightMarginW, sideState.right, dt, animate);
     }
 
     function stopLoop() {
