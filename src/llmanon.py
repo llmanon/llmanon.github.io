@@ -1190,8 +1190,8 @@ class AnonymizerApp:
 
         RoundedButton(
             footer,
-            "Code Source  </>",
-            lambda: self.open_info_popup("source"),
+            "Code Source",
+            self.open_source_repo,
             variant="default",
             height=26,
             font_size=8,
@@ -1406,6 +1406,10 @@ class AnonymizerApp:
         webbrowser.open(OFFLINE_ZIP_URL)
         self._show_feedback("Opening llmanon-offline.zip download")
 
+    def open_source_repo(self) -> None:
+        webbrowser.open(REPO_URL)
+        self._show_feedback("Opening GitHub repository")
+
     def open_info_popup(self, key: str) -> None:
         if self._info_win and self._info_win.winfo_exists():
             same = self._info_key == key
@@ -1445,17 +1449,6 @@ class AnonymizerApp:
                     "• Tokens are 100% compatible with llmanon.github.io (@@TYPE_N@@ · @@MASKED_N@@)."
                 ),
             ),
-            "source": (
-                "Code Source & Integrity Verification",
-                THEME["text"],
-                (
-                    "Audit the complete open-source repository, download standalone offline builds, or verify release integrity against SHA256SUMS:\n\n"
-                    f"• Repository: {REPO_URL}\n"
-                    f"• Single-file HTML: {LOCAL_HTML_URL}\n"
-                    f"• Offline ZIP: {OFFLINE_ZIP_URL}\n"
-                    f"• Checksums: {SHA256SUMS_URL}"
-                ),
-            ),
         }
         title, accent_fg, body = specs[key]
 
@@ -1465,7 +1458,7 @@ class AnonymizerApp:
         win.title(title)
         win.configure(bg=THEME["surface"])
         win.transient(self.root)
-        win.geometry("500x310" if key == "source" else "460x280")
+        win.geometry("460x280")
         apply_windows_dark_titlebar(win)
 
         card = tk.Frame(
@@ -1493,52 +1486,8 @@ class AnonymizerApp:
             font=("Segoe UI", 9),
             anchor="nw",
             justify="left",
-            wraplength=465 if key == "source" else 425,
+            wraplength=425,
         ).pack(fill="both", expand=True, padx=14, pady=(0, 10))
-
-        if key == "source":
-            links_row = tk.Frame(card, bg=THEME["surface"])
-            links_row.pack(fill="x", padx=14, pady=(0, 8))
-            RoundedButton(
-                links_row,
-                "GitHub Repo",
-                lambda: webbrowser.open(REPO_URL),
-                variant="blue",
-                height=26,
-                font_size=8,
-                bg_parent=THEME["surface"],
-                mono=self.mono,
-            ).pack(side="left", padx=(0, 6))
-            RoundedButton(
-                links_row,
-                "llmanon-local.html",
-                lambda: webbrowser.open(LOCAL_HTML_URL),
-                variant="green",
-                height=26,
-                font_size=8,
-                bg_parent=THEME["surface"],
-                mono=self.mono,
-            ).pack(side="left", padx=(0, 6))
-            RoundedButton(
-                links_row,
-                "llmanon-offline.zip",
-                self.download_offline_zip,
-                variant="yellow",
-                height=26,
-                font_size=8,
-                bg_parent=THEME["surface"],
-                mono=self.mono,
-            ).pack(side="left", padx=(0, 6))
-            RoundedButton(
-                links_row,
-                "SHA256SUMS",
-                lambda: webbrowser.open(SHA256SUMS_URL),
-                variant="default",
-                height=26,
-                font_size=8,
-                bg_parent=THEME["surface"],
-                mono=self.mono,
-            ).pack(side="left")
 
         btn_row = tk.Frame(card, bg=THEME["surface"])
         btn_row.pack(fill="x", padx=14, pady=(0, 12))

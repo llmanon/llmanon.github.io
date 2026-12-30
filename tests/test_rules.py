@@ -318,11 +318,11 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline direct ZIP link, Code Source, title, favicon & key UI labels present
+        # Offline direct ZIP link, discreet Code Source link, title, favicon & key UI labels present
         self.assertIn("<title>llmanon > Code Sanitizer</title>", html)
         self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-offline.zip", html)
-        self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-local.html", html)
-        self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/SHA256SUMS", html)
+        self.assertIn('href="https://github.com/llmanon/llmanon.github.io"', html)
+        self.assertNotIn("source-popover", html)
         self.assertIn('href="assets/favicon.svg"', html)
         self.assertTrue((WEB_DIR / "assets" / "favicon.svg").is_file())
         self.assertIn("Local Only", html)
@@ -452,6 +452,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
         import base64
 
         expected_entries = {
+            "llmanon/llmanon-local.html",
             "llmanon/llmanon.py",
             "llmanon/llmanon-win.bat",
             "llmanon/llmanon-lin.sh",
@@ -517,10 +518,10 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 "User Guide",
                 "Offline bundle",
                 "Code Source",
-                "SHA256SUMS",
                 "releases/latest/download/llmanon-offline.zip",
             ):
                 self.assertIn(ui_token, local_html)
+            self.assertNotIn("source-popover", local_html)
             self.assertIn("default-src 'none'", local_html)
             self.assertIn("connect-src 'none'", local_html)
             self.assertIn("base-uri 'none'", local_html)
@@ -554,6 +555,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             with zipfile.ZipFile(zip1, "r") as zf:
                 self.assertEqual(set(zf.namelist()), expected_entries)
                 self.assertEqual(zf.read("llmanon/llmanon.py"), src_bytes)
+                self.assertEqual(zf.read("llmanon/llmanon-local.html"), html1.read_bytes())
 
                 # Windows launcher (CRLF + Python detection + winget prompt + manual fallback)
                 bat_raw = zf.read("llmanon/llmanon-win.bat")
