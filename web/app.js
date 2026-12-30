@@ -14,6 +14,7 @@
   const fileInput = document.getElementById("file-input");
   const outputView = document.getElementById("output-view");
   const statusCounter = document.getElementById("status-counter");
+  const statusBreakdown = document.getElementById("status-breakdown");
   const feedbackMsg = document.getElementById("feedback-msg");
 
   const btnImport = document.getElementById("btn-import");
@@ -86,10 +87,46 @@
     }
   }
 
+  function renderTokenBreakdown() {
+    if (!statusBreakdown) {
+      return;
+    }
+    const entries = engine.getTokenBreakdown();
+    statusBreakdown.textContent = "";
+    if (entries.length === 0) {
+      statusBreakdown.textContent = "No variables in memory yet.";
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < entries.length; i += 1) {
+      const label = entries[i][0];
+      const count = entries[i][1];
+      if (i > 0) {
+        const sep = document.createElement("span");
+        sep.className = "breakdown-sep";
+        sep.textContent = "·";
+        frag.appendChild(sep);
+      }
+      const chip = document.createElement("span");
+      chip.className = "breakdown-chip";
+
+      const num = document.createElement("span");
+      num.className = "breakdown-count";
+      num.textContent = String(count);
+
+      chip.appendChild(num);
+      chip.appendChild(document.createTextNode(" " + label));
+      frag.appendChild(chip);
+    }
+    statusBreakdown.appendChild(frag);
+  }
+
   function updateCounters() {
     const stats = engine.getStats();
     const label = stats.variableCount === 1 ? "variable" : "variables";
     statusCounter.textContent = stats.variableCount + " " + label + " in memory";
+    statusCounter.classList.toggle("has-vars", stats.variableCount > 0);
+    renderTokenBreakdown();
 
     exclusionsBtn.textContent = "Exclusions: " + stats.exclusionCount;
     exclusionsBtn.classList.toggle("has-exclusions", stats.exclusionCount > 0);

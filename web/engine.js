@@ -316,6 +316,21 @@
       };
     }
 
+    getTokenBreakdown() {
+      const counts = new Map();
+      for (const tok of this.toOrig.keys()) {
+        const match = /^@@([A-Z0-9_]+)_\d+@@$/.exec(tok);
+        const label = match ? match[1] : "OTHER";
+        counts.set(label, (counts.get(label) || 0) + 1);
+      }
+      return Array.from(counts.entries()).sort((a, b) => {
+        if (b[1] !== a[1]) {
+          return b[1] - a[1];
+        }
+        return a[0].localeCompare(b[0]);
+      });
+    }
+
     getExclusions() {
       return Array.from(this.sessionAllowlist).sort();
     }
