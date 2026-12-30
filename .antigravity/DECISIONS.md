@@ -182,3 +182,14 @@ Log of architectural decisions maintained across validated milestones.
   - Move `Exclusions: N` from the top header to a discreet top-right dock inside `INPUT` (`.terminal-corner-top-right`), with matching `40px` top padding on both `.editor-backdrop` and `.editor-textarea` so line 1 is never obscured and diff alignment remains exact.
   - Place `Manual`, `Scroll`, `Diff` (left) and `N variables in memory`, `Reset RAM`, `← Deanonymize`, `Anonymize →` (right) on the `OUTPUT` tab row (`.output-control-row`), outside the `OUTPUT` terminal border on 1 single desktop line.
 - **Consequences**: Minimal top header, context-local exclusions control, and maximum terminal height without sacrificing single-line desktop ergonomics.
+
+---
+
+## ADR-016 — Right-Aligned Control Bar & Symmetric Top-Right Memory Counter in `OUTPUT`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Keeping the fused `OUTPUT` tab isolated on the left avoids any visual crowding while placing `N variables in memory` in the top-right corner of `OUTPUT` creates exact symmetry with `Exclusions: N` in `INPUT`.
+- **Decision**:
+  - Group all 6 action pills on the right side of the `OUTPUT` tab row in order: `Manual`, `Scroll`, `Diff`, `Reset RAM`, `← Deanonymize`, `Anonymize →`.
+  - Move `N variables in memory` inside `OUTPUT` top-right (`.terminal-corner-top-right`) with matching `40px` top clearance on `.output-view` and a downward-opening right-aligned token breakdown popover (`.popover-down`, `top: calc(100% + 8px)`).
+- **Consequences**: Clean left/right balance on the `OUTPUT` row, mirrored corner docks across both terminals, and unclipped downward popover rendering.

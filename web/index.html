@@ -73,37 +73,18 @@
         <div class="panel-tab-row output-control-row" aria-label="Output and anonymization controls">
           <div class="panel-tab-left">
             <h2 id="output-heading" class="terminal-tab">OUTPUT</h2>
-            <div class="inline-controls">
-              <button id="btn-manual" type="button" class="pill-btn pill-btn-bar" title="Mask current selection as @@MASKED_N@@">
-                Manual
-              </button>
-              <button id="btn-scroll" type="button" class="pill-btn pill-btn-bar pill-btn-toggle is-active" aria-pressed="true" title="Synchronize INPUT / OUTPUT scrolling">
-                Scroll
-              </button>
-              <button id="btn-diff" type="button" class="pill-btn pill-btn-bar pill-btn-toggle is-active" aria-pressed="true" title="Show or hide highlights">
-                Diff
-              </button>
-            </div>
           </div>
 
           <div class="inline-controls inline-controls-right">
-            <div class="popover-wrap popover-up popover-align-right" data-popover-wrap>
-              <button
-                id="status-counter"
-                type="button"
-                class="pill-btn pill-btn-bar pill-btn-status"
-                aria-live="polite"
-                aria-expanded="false"
-                aria-controls="status-popover"
-                data-popover-trigger
-              >
-                0 variables in memory
-              </button>
-              <div id="status-popover" class="info-popover info-popover-compact" role="region" aria-label="Token breakdown in memory">
-                <p class="info-popover-title info-popover-title-neutral">Detected tokens in RAM</p>
-                <div id="status-breakdown" class="breakdown-line">No variables in memory yet.</div>
-              </div>
-            </div>
+            <button id="btn-manual" type="button" class="pill-btn pill-btn-bar" title="Mask current selection as @@MASKED_N@@">
+              Manual
+            </button>
+            <button id="btn-scroll" type="button" class="pill-btn pill-btn-bar pill-btn-toggle is-active" aria-pressed="true" title="Synchronize INPUT / OUTPUT scrolling">
+              Scroll
+            </button>
+            <button id="btn-diff" type="button" class="pill-btn pill-btn-bar pill-btn-toggle is-active" aria-pressed="true" title="Show or hide highlights">
+              Diff
+            </button>
             <button id="btn-reset" type="button" class="pill-btn pill-btn-bar pill-btn-danger" title="Wipe all RAM mappings, exclusions, and text panels">
               Reset RAM
             </button>
@@ -117,6 +98,25 @@
         </div>
 
         <div class="output-shell">
+          <div class="terminal-corner-top-right">
+            <div class="popover-wrap popover-down popover-align-right" data-popover-wrap>
+              <button
+                id="status-counter"
+                type="button"
+                class="pill-btn pill-btn-xs pill-btn-status"
+                aria-live="polite"
+                aria-expanded="false"
+                aria-controls="status-popover"
+                data-popover-trigger
+              >
+                0 variables in memory
+              </button>
+              <div id="status-popover" class="info-popover info-popover-compact" role="region" aria-label="Token breakdown in memory">
+                <p class="info-popover-title info-popover-title-neutral">Detected tokens in RAM</p>
+                <div id="status-breakdown" class="breakdown-line">No variables in memory yet.</div>
+              </div>
+            </div>
+          </div>
           <pre id="output-view" class="output-view" tabindex="0" aria-label="Output result"></pre>
           <div class="terminal-corner-actions">
             <button id="btn-download" type="button" class="pill-btn pill-btn-xs" title="Download output as a local file">
