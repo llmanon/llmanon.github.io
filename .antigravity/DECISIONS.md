@@ -148,3 +148,15 @@ Log of architectural decisions maintained across validated milestones.
   - Merge the action bar onto the `OUTPUT` tab row (1 single line on desktop: `OUTPUT` + `Manual` · `Scroll` · `Diff` on the left; memory counter popover · `Reset RAM` · `← Deanonymize` · `Anonymize →` · `Download output` · `Copy output` on the right).
   - Use high-contrast active states on `Scroll` and `Diff` (bright cyan border `#38bdf8`, tinted background, and glowing status dot) while keeping `Anonymize →` emerald green and `Reset RAM` sober red.
 - **Consequences**: Sharper visual separation between workspace and chrome, more vertical editing space, and unmistakable toggle states.
+
+---
+
+## ADR-013 — Ultra-Dark Anthracite Framing, Internal Terminal Controls & Centered 4-Pill Footer
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Final layout refinement to keep outer framing ultra-dark and subtle, group panel-specific actions directly inside their own terminal frames, and balance the bottom utility bar.
+- **Decision**:
+  - Darken page canvas to `#111317` framing deep matte-black `#07080a` terminal frames (`#252b35` border).
+  - Place `N chars` + `Import file` inside the `INPUT` terminal header (top right) and `Download output` + `Copy output` inside the `OUTPUT` terminal header (top right), keeping a clean 1-line central bar (`Manual`, `Scroll`, `Diff` on the left; memory counter popover, `Reset RAM`, `← Deanonymize`, `Anonymize →` on the right).
+  - Center the 4 color-coded pills in the bottom footer in exact order: `Local Only` (green), `Disclaimer` (sober red), `User Guide` (sober blue), and `Offline bundle` (sober yellow), with centered upward popovers.
+- **Consequences**: Balanced, self-contained terminal panels with zero visual clutter and full responsive popover readability.
