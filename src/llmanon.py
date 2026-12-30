@@ -1180,7 +1180,7 @@ class AnonymizerApp:
 
         RoundedButton(
             footer,
-            "Offline bundle",
+            "Offline bundle  ↓",
             self.download_offline_zip,
             variant="yellow",
             height=26,
@@ -1190,7 +1190,7 @@ class AnonymizerApp:
 
         RoundedButton(
             footer,
-            "Code Source",
+            "Source Code  </>",
             self.open_source_repo,
             variant="default",
             height=26,
