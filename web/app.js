@@ -20,6 +20,9 @@
   const btnAnon = document.getElementById("btn-anon");
   const btnCopy = document.getElementById("btn-copy");
 
+  const privacyPopoverWrap = document.getElementById("privacy-popover-wrap");
+  const privacyInfoBtn = document.getElementById("privacy-info-btn");
+
   const exclusionsBtn = document.getElementById("exclusions-btn");
   const exclusionsDialog = document.getElementById("exclusions-dialog");
   const exclusionsList = document.getElementById("exclusions-list");
@@ -461,6 +464,39 @@
     btnDiff.setAttribute("aria-pressed", String(state.showDiff));
     renderViews();
   });
+
+  // Privacy info popover (click to pin/toggle for mobile and desktop)
+  function setPrivacyPopoverOpen(open) {
+    if (!privacyPopoverWrap || !privacyInfoBtn) {
+      return;
+    }
+    privacyPopoverWrap.classList.toggle("is-open", open);
+    privacyInfoBtn.setAttribute("aria-expanded", String(open));
+  }
+
+  if (privacyInfoBtn && privacyPopoverWrap) {
+    privacyInfoBtn.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const next = !privacyPopoverWrap.classList.contains("is-open");
+      setPrivacyPopoverOpen(next);
+    });
+
+    document.addEventListener("click", (event) => {
+      if (
+        privacyPopoverWrap.classList.contains("is-open") &&
+        !privacyPopoverWrap.contains(event.target)
+      ) {
+        setPrivacyPopoverOpen(false);
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && privacyPopoverWrap.classList.contains("is-open")) {
+        setPrivacyPopoverOpen(false);
+        privacyInfoBtn.focus();
+      }
+    });
+  }
 
   // Exclusions dialog
   exclusionsBtn.addEventListener("click", () => {

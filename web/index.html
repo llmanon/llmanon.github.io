@@ -17,10 +17,28 @@
       <div class="brand-group">
         <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22">
         <h1 class="brand-title">llmanon</h1>
-        <span class="pill pill-ram" title="Runs strictly in volatile memory (RAM). Press F5 or click Reset RAM to wipe everything.">
-          <span class="status-dot" aria-hidden="true"></span>
-          RAM-only · Zero network
-        </span>
+        <div id="privacy-popover-wrap" class="privacy-wrap">
+          <button
+            id="privacy-info-btn"
+            type="button"
+            class="pill pill-ram pill-info-trigger"
+            aria-expanded="false"
+            aria-controls="privacy-popover"
+          >
+            <span class="status-dot" aria-hidden="true"></span>
+            <span>Local Only · No Data Upload</span>
+            <span class="info-circle" aria-hidden="true">i</span>
+          </button>
+          <div id="privacy-popover" class="info-popover" role="region" aria-label="Privacy and RAM-only details">
+            <p class="info-popover-title">100% Local · RAM-Only Architecture</p>
+            <ul class="info-popover-list">
+              <li><strong>RAM-only execution:</strong> all anonymization and deanonymization runs strictly in volatile memory.</li>
+              <li><strong>Zero data upload:</strong> nothing is ever uploaded or shared with the author, GitHub, or any third party (enforced by a strict zero-network CSP).</li>
+              <li><strong>Nothing saved in your browser:</strong> no cookies and no browser persistence — refreshing (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes everything immediately.</li>
+              <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> to run locally with no internet connection at all.</li>
+            </ul>
+          </div>
+        </div>
       </div>
       <div class="topbar-actions">
         <a
@@ -28,9 +46,9 @@
           href="https://github.com/llmanon/llmanon.github.io/releases/latest"
           target="_blank"
           rel="noopener noreferrer"
-          title="Download the offline bundle from GitHub Releases"
+          title="Download the standalone offline bundle from GitHub Releases"
         >
-          Offline Bundle (Releases)
+          Offline bundle
         </a>
         <button
           id="exclusions-btn"
