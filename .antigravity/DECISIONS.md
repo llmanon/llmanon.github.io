@@ -206,3 +206,15 @@ Log of architectural decisions maintained across validated milestones.
   - On hovering either free side margin outside the terminals, smoothly reveal a vertical 5-stage rounded-square pipeline (`</> → > → ✦ → < → { }`) with thin vector glyphs (no text labels), `220 ms` leave hysteresis, and slow cubic-eased fades (`1.4 s` fade-in, `1.8 s` fade-out) plus a calm descending stage-by-stage steel-cyan pulse.
   - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`, with automatic pause on `document.hidden` and static rendering under `prefers-reduced-motion: reduce`.
 - **Consequences**: Zero impact on terminal legibility or functionality; reinforces product purpose while remaining instantly reversible.
+
+---
+
+## ADR-018 — Animation-Free Offline `llmanon-local.html` Bundle
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: The standalone offline HTML artifact (`llmanon-local.html`) should match `llmanon.github.io`'s exact matte-black / ultra-dark anthracite layout, controls, and 4-pill footer while remaining as lean and calm as possible with zero background canvas animations.
+- **Decision**:
+  - Mark the isolated background animation blocks with `BG_PIPELINE_START` / `BG_PIPELINE_END` markers in `web/styles.css` and `web/app.js`.
+  - Have `scripts/build_offline_bundle.py` strip `<canvas id="bg-pipeline">`, `data-bg-anim`, and both CSS/JS `BG_PIPELINE` blocks before computing strict SHA-256 CSP hashes for `llmanon-local.html`.
+  - Assert in `tests/test_rules.py` that `llmanon-local.html` contains zero canvas/pipeline animation code while retaining full UI parity and strict SHA-256 CSP.
+- **Consequences**: Smaller, zero-animation standalone offline HTML with 100% visual and functional parity with the hosted console.

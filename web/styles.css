@@ -70,6 +70,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* BG_PIPELINE_START */
 .bg-pipeline {
   position: fixed;
   inset: 0;
@@ -83,6 +84,7 @@ body {
 body[data-bg-anim="off"] .bg-pipeline {
   display: none;
 }
+/* BG_PIPELINE_END */
 
 .app-shell {
   position: relative;
