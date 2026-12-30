@@ -196,13 +196,13 @@ Log of architectural decisions maintained across validated milestones.
 
 ---
 
-## ADR-017 — Isolated, Reversible DevOps Pipeline Constellation Background
+## ADR-017 — Isolated, Reversible Full-Viewport Circuit & Hover 5-Stage Product Pipeline
 - **Date**: 2026-12-30
 - **Status**: Accepted (reversible UI experiment)
-- **Context**: Testing a subtle ambient DevOps pipeline constellation background (CI/CD node clusters of circles/diamonds linked by orthogonal/45-degree elbowed edges, damped pointer awakening, connected-edge packet bursts, subtle micro-displacement, and smooth terminal-rim attenuation) behind the matte-black terminals without degrading readability, CPU usage, or RAM-only/CSP guarantees.
+- **Context**: Replacing abstract edge clusters with a uniform full-viewport orthogonal/45-degree circuit (passing continuously beneath `INPUT` and `OUTPUT`) plus a hover-revealed 5-stage vertical product pipeline (`</>` → `>` → `✦` → `<` → `{ }`) directly reinforces `llmanon`'s anonymization/deanonymization mental model.
 - **Decision**:
   - Mount `<canvas id="bg-pipeline" aria-hidden="true">` fixed at `z-index: 0` behind `.app-shell` (`z-index: 1`) with `pointer-events: none`.
-  - Anchor constellation clusters across visible anthracite regions (margins, top/footer bands, inter-terminal strip) with smooth visibility fade around `#input-shell` and `.output-shell`.
-  - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`.
-  - Automatically pause on `document.hidden` (`visibilitychange`) and render static resting geometry on `prefers-reduced-motion: reduce`, with zero storage/network APIs and zero inline styles.
-- **Consequences**: Zero impact on terminal legibility or functionality; can be disabled or reverted in seconds.
+  - Render an even, low-opacity (`~7.5%`) orthogonal + 45-degree circuit with slow ambient micro-pulses across the whole viewport.
+  - On hovering either free side margin outside the terminals, smoothly reveal a vertical 5-stage rounded-square pipeline (`</> → > → ✦ → < → { }`) with thin vector glyphs (no text labels) and a descending stage-by-stage steel-cyan pulse.
+  - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`, with automatic pause on `document.hidden` and static rendering under `prefers-reduced-motion: reduce`.
+- **Consequences**: Zero impact on terminal legibility or functionality; reinforces product purpose while remaining instantly reversible.
