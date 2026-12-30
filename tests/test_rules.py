@@ -280,6 +280,15 @@ class TestPythonRules(unittest.TestCase):
         self.assertEqual(len(self.app.manual_items), 0)
         self.assertEqual(len(self.app.session_allowlist), 0)
 
+    def test_desktop_theme_and_token_breakdown_parity(self) -> None:
+        self.assertEqual(LLMANON.THEME["bg"], "#111317")
+        self.assertEqual(LLMANON.THEME["panel"], "#07080a")
+        self.assertEqual(LLMANON.THEME["border"], "#22262e")
+        _run_anon(self.app, "ip=198.51.100.42 mail=alice@corp.example")
+        breakdown = dict(self.app.get_token_breakdown())
+        self.assertEqual(breakdown.get("IPV4"), 1)
+        self.assertEqual(breakdown.get("EMAIL"), 1)
+
 
 class TestWebSecurityAndGovernance(unittest.TestCase):
     def test_strict_csp_and_no_inline_code_in_web_html(self) -> None:

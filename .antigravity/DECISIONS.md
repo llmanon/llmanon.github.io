@@ -218,3 +218,15 @@ Log of architectural decisions maintained across validated milestones.
   - Have `scripts/build_offline_bundle.py` strip `<canvas id="bg-pipeline">`, `data-bg-anim`, and both CSS/JS `BG_PIPELINE` blocks before computing strict SHA-256 CSP hashes for `llmanon-local.html`.
   - Assert in `tests/test_rules.py` that `llmanon-local.html` contains zero canvas/pipeline animation code while retaining full UI parity and strict SHA-256 CSP.
 - **Consequences**: Smaller, zero-animation standalone offline HTML with 100% visual and functional parity with the hosted console.
+
+---
+
+## ADR-019 — Desktop Tkinter App Visual Parity with Web Console (`llmanon — Code Sanitizer`)
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Users running the local Python/Tkinter app (`src/llmanon.py` via `llmanon-win.bat` / `llmanon-lin.sh`) should experience the exact same visual layout and ergonomics as `llmanon.github.io`, remaining 100% stdlib-only, RAM-only, and animation-free.
+- **Decision**:
+  - Align `src/llmanon.py` palette (`#111317` anthracite canvas, `#07080a` matte-black terminals, `#22262e` borders, Windows DWM dark titlebar) and fused `INPUT` / `OUTPUT` top tabs (`TerminalTab`).
+  - Mirror every control position: `> llmanon` header; `Exclusions: N` (top-right inside `INPUT`); `N chars` + `Import file` (bottom-right inside `INPUT`); `Manual`, `Scroll`, `Diff`, `Reset RAM`, `← Deanonymize`, `Anonymize →` right-aligned on the `OUTPUT` tab row; `N variables in memory` (top-right inside `OUTPUT` opening a downward RAM breakdown popover); `Download output` + `Copy output` (`Copied!` 1.5 s feedback, bottom-right inside `OUTPUT`); and centered 4-pill color-coded footer (`Local Only`, `Disclaimer`, `User Guide`, `Offline bundle`).
+  - Preserve 100% of anonymization/deanonymization rules, keyboard shortcuts (`Ctrl+Enter`, `Ctrl+Shift+Enter`), click-to-exclude, manual masking, and headless unit test compatibility.
+- **Consequences**: Complete visual and functional unification across GitHub Pages, standalone `llmanon-local.html`, and desktop `src/llmanon.py`.
