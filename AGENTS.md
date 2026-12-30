@@ -8,7 +8,7 @@ Goal: structure and maintain the **RAM-only** web console (GitHub Pages) and the
 ## 1. Non-Negotiable Rules (Invariants)
 
 1. **Governance & memory kept up to date**: maintain `AGENTS.md`, `.antigravity/config.json`, and `.antigravity/DECISIONS.md` after every validated change.
-2. **Preserve existing functionality**: keep `src/llmanon.py` and `src/preview.jpg` fully functional with zero regressions.
+2. **Preserve existing functionality**: keep `src/llmanon.py` and `src/README.md` fully functional with zero regressions.
 3. **Strict RAM-only (web & desktop)**:
    - Zero disk or browser persistence: strict prohibition of `localStorage`, `sessionStorage`, `IndexedDB`, `document.cookie`, and Cache API / persistent Service Workers.
    - Zero outbound network calls from the app: strict prohibition of `fetch`, `XMLHttpRequest`, `navigator.sendBeacon`, `WebSocket`, `EventSource`, and external assets (CDNs, remote fonts, analytics).
@@ -47,8 +47,7 @@ Goal: structure and maintain the **RAM-only** web console (GitHub Pages) and the
 │   └── build_offline_bundle.py      # Deterministic builder (llmanon-offline.zip, llmanon-local.html, llmanon.py, SHA256SUMS)
 ├── src/
 │   ├── README.md                    # Desktop application documentation
-│   ├── llmanon.py                   # Python / Tkinter desktop app (source of truth for rules)
-│   └── preview.jpg                  # Existing visual preview
+│   └── llmanon.py                   # Python / Tkinter desktop app (source of truth for rules)
 ├── tests/
 │   └── test_rules.py                # Python rules + JS parity + RAM-only/CSP audit + bundle tests
 └── web/

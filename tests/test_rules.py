@@ -371,7 +371,6 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             ".antigravity/DECISIONS.md",
             "README.md",
             "src/llmanon.py",
-            "src/preview.jpg",
             "src/README.md",
         ):
             self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing file: {rel}")

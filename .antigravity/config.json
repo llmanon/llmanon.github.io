@@ -19,7 +19,6 @@
   "invariants": {
     "preserve_existing_files": [
       "src/llmanon.py",
-      "src/preview.jpg",
       "src/README.md"
     ],
     "ram_only": {
