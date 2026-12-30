@@ -310,6 +310,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
         self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
         self.assertIn("Local Only · No Data Upload", html)
         self.assertIn("User Guide", html)
+        self.assertIn("Disclaimer", html)
         self.assertIn("Offline bundle", html)
         self.assertIn("Import file", html)
         self.assertIn("Download output", html)
@@ -402,12 +403,17 @@ assert(res.output.includes("py=os.path.join"));
 
 assert.strictEqual(eng.anonymize(res.output).output, res.output);
 assert.strictEqual(eng.addManual("Project-Synth-42"), "@@MASKED_1@@");
+const breakdown = new Map(eng.getTokenBreakdown());
+assert.strictEqual(breakdown.get("IPV4"), 1);
+assert.strictEqual(breakdown.get("MASKED"), 1);
+assert.strictEqual(breakdown.get("SECRET"), 1);
 assert.strictEqual(
   eng.deanonymize("Check `@@IPV4_1@@` and **@@MASKED_1@@**").output,
   "Check 198.51.100.42 and Project-Synth-42"
 );
 eng.reset();
 assert.strictEqual(eng.getStats().variableCount, 0);
+assert.strictEqual(eng.getTokenBreakdown().length, 0);
 """
         proc = subprocess.run(
             ["node", "-e", js_script],

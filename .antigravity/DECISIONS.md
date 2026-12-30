@@ -120,7 +120,7 @@ Log of architectural decisions maintained across validated milestones.
 - **Status**: Accepted
 - **Context**: Users need a frictionless offline option requiring zero Python installation and zero OS warnings, plus streamlined web ergonomics (copy button confirmation, uncluttered workspace via a topbar User Guide popover, and RAM-only local file drag-and-drop / download).
 - **Decision**:
-  - Add a topbar **User Guide** popover next to **Local Only · No Data Upload** (hoverable on desktop, click-to-pin for mobile/touch) consolidating all usage, highlight, token compatibility, and RAM-wipe instructions.
+  - Add topbar **User Guide** and **Disclaimer** popovers next to **Local Only · No Data Upload** (hoverable on desktop, click-to-pin for mobile/desktop) plus a hover/click token-breakdown popover on the in-memory variable counter (`N SECRET · N IPV4 · ...`).
   - Add `Copied!` 1.5 s confirmation state on **Copy output**, RAM-only local file import via drag-and-drop / **Import file** (`FileReader`, 5 MB safety cap, zero upload), and **Download output** via ephemeral `Blob` URLs (`URL.revokeObjectURL`).
   - Extend `scripts/build_offline_bundle.py` and `.github/workflows/release.yml` to build and publish a deterministic single-file `llmanon-local.html` alongside `llmanon-offline.zip`, `llmanon.py`, and `SHA256SUMS`. Inline CSS and JS in `llmanon-local.html` are authorized strictly via computed CSP `'sha256-...'` hashes (still zero `'unsafe-inline'`, `default-src 'none'`, `connect-src 'none'`).
 - **Consequences**: Zero-install offline execution in any browser while maintaining strict RAM-only and zero-leak CSP guarantees.
