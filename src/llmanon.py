@@ -661,7 +661,7 @@ class DarkTextPanel(tk.Frame):
 class AnonymizerApp:
     def __init__(self, root: tk.Tk):
         self.root = root
-        root.title("Anon / De-anon LLM — RAM only")
+        root.title("llmanon — Code Sanitizer")
         root.geometry("1120x740")
         root.minsize(820, 520)
         root.configure(bg=THEME["bg"])

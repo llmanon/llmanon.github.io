@@ -306,7 +306,8 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline release link, favicon & key UI labels present
+        # Offline release link, title, favicon & key UI labels present
+        self.assertIn("<title>llmanon — Code Sanitizer</title>", html)
         self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
         self.assertIn('href="assets/favicon.svg"', html)
         self.assertTrue((WEB_DIR / "assets" / "favicon.svg").is_file())
@@ -485,6 +486,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             self.assertNotIn("drawVerticalPipeline", local_html)
             self.assertNotIn("buildUniformCircuit", local_html)
             for ui_token in (
+                "<title>llmanon — Code Sanitizer</title>",
                 "Exclusions: 0",
                 "Import file",
                 "Manual",
