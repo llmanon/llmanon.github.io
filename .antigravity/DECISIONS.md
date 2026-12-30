@@ -171,3 +171,14 @@ Log of architectural decisions maintained across validated milestones.
   - Restore fused top tabs (`INPUT` and `OUTPUT`) seamlessly connected to each `#07080a` terminal border.
   - Dock `N chars` + `Import file` in the bottom-right corner inside `INPUT`, and `Download output` + `Copy output` in the bottom-right corner inside `OUTPUT`, with matching `48px` bottom padding on backdrop, textarea, and output view so bottom lines are never obscured and diff alignment stays exact.
 - **Consequences**: Signature terminal aesthetic with zero text overlap and exact parity with `src/llmanon.py`'s bottom-right docked copy button.
+
+---
+
+## ADR-015 — `Exclusions: N` Inside `INPUT` Top-Right & Control Bar Aligned on `OUTPUT` Tab Row
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Moving session exclusions directly into `INPUT` (where click-to-exclude happens) and aligning the primary action controls on the same horizontal line as the `OUTPUT` tab maximizes vertical editing space and visual cohesion.
+- **Decision**:
+  - Move `Exclusions: N` from the top header to a discreet top-right dock inside `INPUT` (`.terminal-corner-top-right`), with matching `40px` top padding on both `.editor-backdrop` and `.editor-textarea` so line 1 is never obscured and diff alignment remains exact.
+  - Place `Manual`, `Scroll`, `Diff` (left) and `N variables in memory`, `Reset RAM`, `← Deanonymize`, `Anonymize →` (right) on the `OUTPUT` tab row (`.output-control-row`), outside the `OUTPUT` terminal border on 1 single desktop line.
+- **Consequences**: Minimal top header, context-local exclusions control, and maximum terminal height without sacrificing single-line desktop ergonomics.
