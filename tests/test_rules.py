@@ -284,6 +284,9 @@ class TestPythonRules(unittest.TestCase):
         self.assertEqual(LLMANON.THEME["bg"], "#111317")
         self.assertEqual(LLMANON.THEME["panel"], "#07080a")
         self.assertEqual(LLMANON.THEME["border"], "#22262e")
+        self.assertTrue(LLMANON.OFFLINE_ZIP_URL.endswith("/releases/latest/download/llmanon-offline.zip"))
+        self.assertTrue(LLMANON.SHA256SUMS_URL.endswith("/releases/latest/download/SHA256SUMS"))
+        self.assertTrue(LLMANON.LOCAL_HTML_URL.endswith("/releases/latest/download/llmanon-local.html"))
         _run_anon(self.app, "ip=198.51.100.42 mail=alice@corp.example")
         breakdown = dict(self.app.get_token_breakdown())
         self.assertEqual(breakdown.get("IPV4"), 1)
@@ -315,15 +318,18 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline release link, title, favicon & key UI labels present
+        # Offline direct ZIP link, Code Source, title, favicon & key UI labels present
         self.assertIn("<title>llmanon > Code Sanitizer</title>", html)
-        self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
+        self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-offline.zip", html)
+        self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-local.html", html)
+        self.assertIn("github.com/llmanon/llmanon.github.io/releases/latest/download/SHA256SUMS", html)
         self.assertIn('href="assets/favicon.svg"', html)
         self.assertTrue((WEB_DIR / "assets" / "favicon.svg").is_file())
         self.assertIn("Local Only", html)
         self.assertIn("Disclaimer", html)
         self.assertIn("User Guide", html)
         self.assertIn("Offline bundle", html)
+        self.assertIn("Code Source", html)
         self.assertIn("Import file", html)
         self.assertIn("Download output", html)
 
@@ -480,7 +486,7 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             src_bytes = SRC_LLMANON.read_bytes()
             self.assertEqual(py1.read_bytes(), src_bytes)
 
-            # Standalone llmanon-local.html: self-contained, animation-free, strict SHA-256 CSP
+            # Standalone llmanon-local.html: self-contained, keeps #bg-pipeline animation, strict SHA-256 CSP
             local_html = html1.read_text(encoding="utf-8")
             self.assertNotIn("styles.css", local_html)
             self.assertNotIn('src="engine.js"', local_html)
@@ -488,12 +494,11 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             self.assertNotIn('href="assets/favicon.svg"', local_html)
             self.assertNotIn('src="assets/favicon.svg"', local_html)
             self.assertNotIn("unsafe-inline", local_html)
-            self.assertNotIn("<canvas", local_html)
-            self.assertNotIn("bg-pipeline", local_html)
-            self.assertNotIn("data-bg-anim", local_html)
-            self.assertNotIn("initBackgroundPipeline", local_html)
-            self.assertNotIn("drawVerticalPipeline", local_html)
-            self.assertNotIn("buildUniformCircuit", local_html)
+            self.assertIn('<canvas id="bg-pipeline"', local_html)
+            self.assertIn('data-bg-anim="on"', local_html)
+            self.assertIn("initBackgroundPipeline", local_html)
+            self.assertIn("drawVerticalPipeline", local_html)
+            self.assertIn("buildUniformCircuit", local_html)
             for ui_token in (
                 "<title>llmanon > Code Sanitizer</title>",
                 "Exclusions: 0",
@@ -511,6 +516,9 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 "Disclaimer",
                 "User Guide",
                 "Offline bundle",
+                "Code Source",
+                "SHA256SUMS",
+                "releases/latest/download/llmanon-offline.zip",
             ):
                 self.assertIn(ui_token, local_html)
             self.assertIn("default-src 'none'", local_html)

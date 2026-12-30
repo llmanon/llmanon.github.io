@@ -171,7 +171,11 @@ PARTIAL_DOMAIN_KEEP_LABELS = 2
 
 MANUAL_TOKEN_LABEL = "MASKED"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
+REPO_URL = "https://github.com/llmanon/llmanon.github.io"
 RELEASES_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest"
+OFFLINE_ZIP_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-offline.zip"
+LOCAL_HTML_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/llmanon-local.html"
+SHA256SUMS_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest/download/SHA256SUMS"
 
 THEME = {
     "bg": "#111317",
@@ -379,7 +383,7 @@ def draw_rounded_rect(canvas: tk.Canvas, x1, y1, x2, y2, r, **kwargs):
 
 
 class TerminalTab(tk.Canvas):
-    """Fused folder-style tab sitting flush on the top border of a matte-black terminal."""
+    """Fused folder-style tab joining seamlessly with the 1px top border of DarkTextPanel."""
 
     def __init__(self, parent, title: str, mono: str):
         self.title_text = title
@@ -387,6 +391,7 @@ class TerminalTab(tk.Canvas):
         measure_font = tkinter.font.Font(family=mono, size=8, weight="bold")
         w = measure_font.measure(title) + 28
         h = 26
+        self.tab_width = w
         super().__init__(
             parent,
             width=w,
@@ -406,21 +411,25 @@ class TerminalTab(tk.Canvas):
         self.delete("all")
         w = int(self["width"])
         h = int(self["height"])
-        r = 8
-        # Fill tab seamlessly down to the bottom edge
-        draw_rounded_rect(
-            self,
-            1,
-            1,
-            w - 1,
-            h + r,
-            r,
-            fill=THEME["panel"],
-            outline=self._border_color,
-            width=1,
-        )
-        # Mask bottom outline so tab merges cleanly with terminal top border
-        self.create_line(2, h - 1, w - 2, h - 1, fill=THEME["panel"], width=2)
+        r = 7
+        # Background fill with rounded top corners and flat bottom flush with terminal
+        pts = [
+            0, h,
+            0, r,
+            0, 0, r, 0,
+            w - 1 - r, 0,
+            w - 1, 0, w - 1, r,
+            w - 1, h,
+        ]
+        self.create_polygon(pts, smooth=True, splinesteps=10, fill=THEME["panel"], outline="")
+        # Square off bottom interior cleanly
+        self.create_rectangle(1, r, w - 2, h, fill=THEME["panel"], outline="")
+        # Continuous 1px left, top-left arc, top, top-right arc, and right border lines
+        self.create_line(0, h, 0, r, fill=self._border_color, width=1)
+        self.create_arc(0, 0, r * 2, r * 2, start=90, extent=90, style=tk.ARC, outline=self._border_color, width=1)
+        self.create_line(r, 0, w - 1 - r, 0, fill=self._border_color, width=1)
+        self.create_arc(w - 1 - r * 2, 0, w - 1, r * 2, start=0, extent=90, style=tk.ARC, outline=self._border_color, width=1)
+        self.create_line(w - 1, r, w - 1, h, fill=self._border_color, width=1)
         self.create_text(w / 2, h / 2 + 1, text=self.title_text, fill=THEME["text"], font=self.font)
 
 
@@ -618,21 +627,29 @@ class DarkTextPanel(tk.Frame):
         on_scroll=None,
         on_focus_change=None,
         mono: str | None = None,
+        tab_width: int = 0,
     ):
+        # Outer frame renders the exact 1px terminal border; a top seam bridge fuses TerminalTab cleanly
         super().__init__(
             parent,
-            bg=THEME["panel"],
-            highlightthickness=1,
-            highlightbackground=THEME["border"],
-            highlightcolor=THEME["border_focus"],
+            bg=THEME["border"],
+            highlightthickness=0,
+            bd=0,
         )
         self.on_scroll = on_scroll
         self.on_focus_change = on_focus_change
         mono_fam = mono or _pick_mono_font()
 
+        self.inner = tk.Frame(self, bg=THEME["panel"], highlightthickness=0, bd=0)
+        self.inner.pack(fill="both", expand=True, padx=1, pady=1)
+
+        if tab_width > 2:
+            self._tab_seam = tk.Frame(self, bg=THEME["panel"], highlightthickness=0, bd=0)
+            self._tab_seam.place(x=1, y=0, width=tab_width - 2, height=1)
+
         # Reserve symmetric top/bottom clearance inside the matte-black terminal so corner docks never cover lines
         self.text = tk.Text(
-            self,
+            self.inner,
             height=height,
             wrap=tk.WORD,
             bg=THEME["panel"],
@@ -674,7 +691,7 @@ class DarkTextPanel(tk.Frame):
         self.text.pack(side="left", fill="both", expand=True)
 
         self.scrollbar = tk.Canvas(
-            self,
+            self.inner,
             width=12,
             bg=THEME["panel_alt"],
             highlightthickness=0,
@@ -699,7 +716,7 @@ class DarkTextPanel(tk.Frame):
         self.scrollbar.bind("<ButtonRelease-1>", self._on_sb_release)
 
     def _notify_focus(self, focused: bool) -> None:
-        self.configure(highlightbackground=THEME["border_focus"] if focused else THEME["border"])
+        self.configure(bg=THEME["border_focus"] if focused else THEME["border"])
         if callable(self.on_focus_change):
             self.on_focus_change(focused)
 
@@ -936,6 +953,7 @@ class AnonymizerApp:
             on_scroll=lambda first, _last: self._on_panel_scroll("input", first),
             on_focus_change=self.input_tab.set_focused,
             mono=self.mono,
+            tab_width=self.input_tab.tab_width,
         )
         self.input_panel.pack(fill="both", expand=True)
         self.input_panel.text.bind("<ButtonPress-1>", self._on_input_press, add="+")
@@ -947,7 +965,7 @@ class AnonymizerApp:
         # Top-right inside INPUT: Exclusions: N
         self.excl_badge_var = tk.StringVar(value="Exclusions: 0")
         self.excl_badge = RoundedButton(
-            self.input_panel,
+            self.input_panel.inner,
             "Exclusions: 0",
             self.open_exclusions_window,
             variant="in_terminal_muted",
@@ -956,16 +974,16 @@ class AnonymizerApp:
             bg_parent=THEME["panel"],
             mono=self.mono,
         )
-        self.excl_badge.place(relx=1.0, rely=0.0, anchor="ne", x=-18, y=7)
+        self.excl_badge.place(relx=1.0, rely=0.0, anchor="ne", x=-17, y=6)
 
         # Bottom-right inside INPUT: N chars + Import file
         input_br = tk.Frame(
-            self.input_panel,
+            self.input_panel.inner,
             bg=THEME["dock_bg"],
             highlightthickness=1,
             highlightbackground=THEME["border"],
         )
-        input_br.place(relx=1.0, rely=1.0, anchor="se", x=-18, y=-8)
+        input_br.place(relx=1.0, rely=1.0, anchor="se", x=-17, y=-7)
 
         self.char_count_var = tk.StringVar(value="0 chars")
         tk.Label(
@@ -1071,13 +1089,14 @@ class AnonymizerApp:
             on_scroll=lambda first, _last: self._on_panel_scroll("output", first),
             on_focus_change=self.output_tab.set_focused,
             mono=self.mono,
+            tab_width=self.output_tab.tab_width,
         )
         self.output_panel.pack(fill="both", expand=True)
 
         # Top-right inside OUTPUT: N variables in memory (click opens downward breakdown popover)
         self.status_var = tk.StringVar(value="0 variables in memory")
         self.status_btn = RoundedButton(
-            self.output_panel,
+            self.output_panel.inner,
             "0 variables in memory",
             self.open_vars_popover,
             variant="in_terminal_muted",
@@ -1086,16 +1105,16 @@ class AnonymizerApp:
             bg_parent=THEME["panel"],
             mono=self.mono,
         )
-        self.status_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-18, y=7)
+        self.status_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-17, y=6)
 
         # Bottom-right inside OUTPUT: Download output + Copy output
         output_br = tk.Frame(
-            self.output_panel,
+            self.output_panel.inner,
             bg=THEME["dock_bg"],
             highlightthickness=1,
             highlightbackground=THEME["border"],
         )
-        output_br.place(relx=1.0, rely=1.0, anchor="se", x=-18, y=-8)
+        output_br.place(relx=1.0, rely=1.0, anchor="se", x=-17, y=-7)
 
         self.download_btn = RoundedButton(
             output_br,
@@ -1162,8 +1181,18 @@ class AnonymizerApp:
         RoundedButton(
             footer,
             "Offline bundle",
-            lambda: self.open_info_popup("offline"),
+            self.download_offline_zip,
             variant="yellow",
+            height=26,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 8))
+
+        RoundedButton(
+            footer,
+            "Code Source  </>",
+            lambda: self.open_info_popup("source"),
+            variant="default",
             height=26,
             font_size=8,
             mono=self.mono,
@@ -1373,6 +1402,10 @@ class AnonymizerApp:
 
         win.bind("<Escape>", lambda _e: win.destroy())
 
+    def download_offline_zip(self) -> None:
+        webbrowser.open(OFFLINE_ZIP_URL)
+        self._show_feedback("Opening llmanon-offline.zip download")
+
     def open_info_popup(self, key: str) -> None:
         if self._info_win and self._info_win.winfo_exists():
             same = self._info_key == key
@@ -1412,13 +1445,15 @@ class AnonymizerApp:
                     "• Tokens are 100% compatible with llmanon.github.io (@@TYPE_N@@ · @@MASKED_N@@)."
                 ),
             ),
-            "offline": (
-                "Offline Bundle — Local Distribution",
-                THEME["yellow_fg"],
+            "source": (
+                "Code Source & Integrity Verification",
+                THEME["text"],
                 (
-                    "• You are running the standalone offline Python / Tkinter edition (zero external dependencies).\n\n"
-                    "• Official releases also include llmanon-local.html (single-file zero-Python browser edition) and SHA256SUMS for integrity verification.\n\n"
-                    f"• Releases URL: {RELEASES_URL}"
+                    "Audit the complete open-source repository, download standalone offline builds, or verify release integrity against SHA256SUMS:\n\n"
+                    f"• Repository: {REPO_URL}\n"
+                    f"• Single-file HTML: {LOCAL_HTML_URL}\n"
+                    f"• Offline ZIP: {OFFLINE_ZIP_URL}\n"
+                    f"• Checksums: {SHA256SUMS_URL}"
                 ),
             ),
         }
@@ -1430,7 +1465,7 @@ class AnonymizerApp:
         win.title(title)
         win.configure(bg=THEME["surface"])
         win.transient(self.root)
-        win.geometry("460x280")
+        win.geometry("500x310" if key == "source" else "460x280")
         apply_windows_dark_titlebar(win)
 
         card = tk.Frame(
@@ -1458,23 +1493,55 @@ class AnonymizerApp:
             font=("Segoe UI", 9),
             anchor="nw",
             justify="left",
-            wraplength=425,
+            wraplength=465 if key == "source" else 425,
         ).pack(fill="both", expand=True, padx=14, pady=(0, 10))
 
-        btn_row = tk.Frame(card, bg=THEME["surface"])
-        btn_row.pack(fill="x", padx=14, pady=(0, 12))
-
-        if key == "offline":
+        if key == "source":
+            links_row = tk.Frame(card, bg=THEME["surface"])
+            links_row.pack(fill="x", padx=14, pady=(0, 8))
             RoundedButton(
-                btn_row,
-                "Open Releases",
-                lambda: webbrowser.open(RELEASES_URL),
+                links_row,
+                "GitHub Repo",
+                lambda: webbrowser.open(REPO_URL),
+                variant="blue",
+                height=26,
+                font_size=8,
+                bg_parent=THEME["surface"],
+                mono=self.mono,
+            ).pack(side="left", padx=(0, 6))
+            RoundedButton(
+                links_row,
+                "llmanon-local.html",
+                lambda: webbrowser.open(LOCAL_HTML_URL),
+                variant="green",
+                height=26,
+                font_size=8,
+                bg_parent=THEME["surface"],
+                mono=self.mono,
+            ).pack(side="left", padx=(0, 6))
+            RoundedButton(
+                links_row,
+                "llmanon-offline.zip",
+                self.download_offline_zip,
                 variant="yellow",
                 height=26,
                 font_size=8,
                 bg_parent=THEME["surface"],
                 mono=self.mono,
+            ).pack(side="left", padx=(0, 6))
+            RoundedButton(
+                links_row,
+                "SHA256SUMS",
+                lambda: webbrowser.open(SHA256SUMS_URL),
+                variant="default",
+                height=26,
+                font_size=8,
+                bg_parent=THEME["surface"],
+                mono=self.mono,
             ).pack(side="left")
+
+        btn_row = tk.Frame(card, bg=THEME["surface"])
+        btn_row.pack(fill="x", padx=14, pady=(0, 12))
 
         RoundedButton(
             btn_row,

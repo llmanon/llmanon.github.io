@@ -752,7 +752,6 @@
     outputView.textContent = "";
   });
 
-  // BG_PIPELINE_START
   // Isolated & reversible DevOps pipeline background
   // Set ENABLE_BG_PIPELINE = false (or <body data-bg-anim="off">) to disable instantly.
   const ENABLE_BG_PIPELINE = true;
@@ -1435,11 +1434,8 @@
     resizeCanvas();
     syncLoopState();
   }
-  // BG_PIPELINE_END
 
   // Clean initial state
   renderViews();
-  // BG_PIPELINE_START
   initBackgroundPipeline();
-  // BG_PIPELINE_END
 })();
