@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Deterministic builder for the ergonomic llmanon offline bundle.
+"""Deterministic builder for llmanon offline distribution artifacts.
 
 Uses only the Python standard library.
 Generates in ``dist/`` (by default):
@@ -9,26 +9,33 @@ Generates in ``dist/`` (by default):
       ├── llmanon-win.bat
       ├── llmanon-lin.sh
       └── README.txt
+  - ``llmanon-local.html`` (single-file self-contained HTML console, zero Python,
+    strict SHA-256 CSP, zero network)
   - ``llmanon.py`` (direct copy of ``src/llmanon.py``)
-  - ``SHA256SUMS`` (SHA-256 checksums for ``llmanon-offline.zip`` and ``llmanon.py``)
+  - ``SHA256SUMS`` (SHA-256 checksums for ``llmanon-local.html``,
+    ``llmanon-offline.zip``, and ``llmanon.py``)
 """
 
 from __future__ import annotations
 
 import argparse
+import base64
 import hashlib
+import re
 import sys
 import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SOURCE_SCRIPT = Path("src") / "llmanon.py"
+WEB_DIR = Path("web")
 
 # Fixed timestamp to ensure deterministic ZIP builds across runs.
 DETERMINISTIC_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
 
 ARCHIVE_ROOT = "llmanon"
 ARCHIVE_NAME = "llmanon-offline.zip"
+LOCAL_HTML_NAME = "llmanon-local.html"
 STANDALONE_NAME = "llmanon.py"
 CHECKSUMS_NAME = "SHA256SUMS"
 
@@ -203,11 +210,16 @@ LINUX / MACOS LAUNCH
      ./llmanon-lin.sh
    (Or run directly: python3 llmanon.py)
 
+ZERO-PYTHON ALTERNATIVE
+- You can also download the standalone llmanon-local.html file from the same
+  GitHub Release and double-click it directly in any browser (zero Python,
+  zero installation, strict zero-network CSP).
+
 SHA-256 VERIFICATION (from the folder containing SHA256SUMS)
 - Linux / macOS:
     sha256sum -c SHA256SUMS
 - Windows (PowerShell):
-    Get-FileHash llmanon-offline.zip, llmanon.py -Algorithm SHA256
+    Get-FileHash llmanon-local.html, llmanon-offline.zip, llmanon.py -Algorithm SHA256
     Get-Content SHA256SUMS
 """
 
@@ -220,14 +232,91 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _normalize_lf(text: str) -> str:
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
 def _to_crlf(text: str) -> bytes:
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    return normalized.replace("\n", "\r\n").encode("utf-8")
+    return _normalize_lf(text).replace("\n", "\r\n").encode("utf-8")
 
 
 def _to_lf(text: str) -> bytes:
-    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
-    return normalized.encode("utf-8")
+    return _normalize_lf(text).encode("utf-8")
+
+
+def _csp_sha256(content: str) -> str:
+    digest = hashlib.sha256(content.encode("utf-8")).digest()
+    return "sha256-" + base64.b64encode(digest).decode("ascii")
+
+
+def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
+    """Assemble web/ into a self-contained offline HTML file with strict SHA-256 CSP."""
+    web_root = repo_root / WEB_DIR
+    required = ("index.html", "styles.css", "engine.js", "app.js", "favicon.svg")
+    missing = [name for name in required if not (web_root / name).is_file()]
+    if missing:
+        raise FileNotFoundError("Missing web assets for single-file build: " + ", ".join(missing))
+
+    html = _normalize_lf((web_root / "index.html").read_text(encoding="utf-8"))
+    css = _normalize_lf((web_root / "styles.css").read_text(encoding="utf-8")).strip() + "\n"
+    engine_js = _normalize_lf((web_root / "engine.js").read_text(encoding="utf-8")).strip()
+    app_js = _normalize_lf((web_root / "app.js").read_text(encoding="utf-8")).strip()
+    favicon_svg = _normalize_lf((web_root / "favicon.svg").read_text(encoding="utf-8")).strip()
+
+    js_bundle = engine_js + "\n\n" + app_js + "\n"
+    if "</style" in css.lower():
+        raise ValueError("CSS contains closing </style tag; cannot inline safely.")
+    if "</script" in js_bundle.lower():
+        raise ValueError("JavaScript contains closing </script tag; cannot inline safely.")
+
+    css_hash = _csp_sha256(css)
+    js_hash = _csp_sha256(js_bundle)
+    favicon_data_uri = (
+        "data:image/svg+xml;base64,"
+        + base64.b64encode(favicon_svg.encode("utf-8")).decode("ascii")
+    )
+
+    strict_offline_csp = (
+        f"default-src 'none'; "
+        f"script-src '{js_hash}'; "
+        f"style-src '{css_hash}'; "
+        f"img-src data:; "
+        f"connect-src 'none'; "
+        f"object-src 'none'; "
+        f"base-uri 'none'; "
+        f"form-action 'none'"
+    )
+
+    html, csp_count = re.subn(
+        r'<meta\s+http-equiv="Content-Security-Policy"\s+content="[^"]*">',
+        f'<meta http-equiv="Content-Security-Policy" content="{strict_offline_csp}">',
+        html,
+        count=1,
+    )
+    if csp_count != 1:
+        raise RuntimeError("Failed to update Content-Security-Policy meta tag in web/index.html")
+
+    html = html.replace('href="favicon.svg"', f'href="{favicon_data_uri}"')
+    html = html.replace('src="favicon.svg"', f'src="{favicon_data_uri}"')
+
+    css_link_tag = '<link rel="stylesheet" href="styles.css">'
+    if css_link_tag not in html:
+        raise RuntimeError("Failed to locate stylesheet link in web/index.html")
+    html = html.replace(css_link_tag, f"<style>{css}</style>", 1)
+
+    html, script_tags_removed = re.subn(
+        r'[ \t]*<script\s+defer\s+src="(?:engine|app)\.js"></script>\n?',
+        "",
+        html,
+    )
+    if script_tags_removed != 2:
+        raise RuntimeError("Failed to locate deferred engine.js / app.js script tags in web/index.html")
+
+    if "</body>" not in html:
+        raise RuntimeError("Missing closing </body> tag in web/index.html")
+    html = html.replace("</body>", f"  <script>{js_bundle}</script>\n</body>", 1)
+
+    return html
 
 
 def _write_deterministic_entry(
@@ -246,7 +335,7 @@ def _write_deterministic_entry(
 def build_offline_bundle(
     output_dir: Path,
     repo_root: Path = REPO_ROOT,
-) -> tuple[Path, Path, Path]:
+) -> tuple[Path, Path, Path, Path]:
     src_script = repo_root / SOURCE_SCRIPT
     if not src_script.is_file():
         raise FileNotFoundError(f"Source script not found: {src_script}")
@@ -256,6 +345,10 @@ def build_offline_bundle(
     llmanon_bytes = src_script.read_bytes()
     standalone_path = output_dir / STANDALONE_NAME
     standalone_path.write_bytes(llmanon_bytes)
+
+    local_html_path = output_dir / LOCAL_HTML_NAME
+    local_html_content = build_single_file_html(repo_root=repo_root)
+    local_html_path.write_text(local_html_content, encoding="utf-8", newline="\n")
 
     zip_path = output_dir / ARCHIVE_NAME
     checksums_path = output_dir / CHECKSUMS_NAME
@@ -273,20 +366,22 @@ def build_offline_bundle(
             arcname = f"{ARCHIVE_ROOT}/{rel}"
             _write_deterministic_entry(zf, arcname, raw, executable=is_exec)
 
+    html_digest = sha256_file(local_html_path)
     zip_digest = sha256_file(zip_path)
     py_digest = sha256_file(standalone_path)
     checksums_content = (
+        f"{html_digest}  {LOCAL_HTML_NAME}\n"
         f"{zip_digest}  {ARCHIVE_NAME}\n"
         f"{py_digest}  {STANDALONE_NAME}\n"
     )
     checksums_path.write_text(checksums_content, encoding="utf-8", newline="\n")
 
-    return zip_path, standalone_path, checksums_path
+    return zip_path, local_html_path, standalone_path, checksums_path
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Build llmanon-offline.zip, llmanon.py, and SHA256SUMS."
+        description="Build llmanon-offline.zip, llmanon-local.html, llmanon.py, and SHA256SUMS."
     )
     parser.add_argument(
         "--output-dir",
@@ -300,7 +395,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        zip_path, standalone_path, checksums_path = build_offline_bundle(
+        zip_path, local_html_path, standalone_path, checksums_path = build_offline_bundle(
             output_dir=args.output_dir,
         )
     except Exception as exc:
@@ -308,6 +403,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print(f"Archive built    : {zip_path}")
+    print(f"Single-file HTML : {local_html_path}")
     print(f"Standalone script: {standalone_path}")
     print(f"SHA256 checksums : {checksums_path}")
     print(checksums_path.read_text(encoding="utf-8").strip())

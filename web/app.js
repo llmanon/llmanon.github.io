@@ -4,14 +4,19 @@
   const { AnonymizerEngine } = window.LLManonEngine;
   const engine = new AnonymizerEngine();
 
+  const MAX_IMPORT_BYTES = 5 * 1024 * 1024; // 5 MB safety limit in RAM
+
   const inputShell = document.getElementById("input-shell");
   const inputBackdrop = document.getElementById("input-backdrop");
   const inputText = document.getElementById("input-text");
   const inputMeta = document.getElementById("input-meta");
+  const inputFileBadge = document.getElementById("input-file-badge");
+  const fileInput = document.getElementById("file-input");
   const outputView = document.getElementById("output-view");
   const statusCounter = document.getElementById("status-counter");
   const feedbackMsg = document.getElementById("feedback-msg");
 
+  const btnImport = document.getElementById("btn-import");
   const btnManual = document.getElementById("btn-manual");
   const btnScroll = document.getElementById("btn-scroll");
   const btnDiff = document.getElementById("btn-diff");
@@ -19,9 +24,9 @@
   const btnDeanon = document.getElementById("btn-deanon");
   const btnAnon = document.getElementById("btn-anon");
   const btnCopy = document.getElementById("btn-copy");
+  const btnDownload = document.getElementById("btn-download");
 
-  const privacyPopoverWrap = document.getElementById("privacy-popover-wrap");
-  const privacyInfoBtn = document.getElementById("privacy-info-btn");
+  const popoverWraps = Array.from(document.querySelectorAll("[data-popover-wrap]"));
 
   const exclusionsBtn = document.getElementById("exclusions-btn");
   const exclusionsDialog = document.getElementById("exclusions-dialog");
@@ -41,8 +46,11 @@
     lastOutputHl: [],
     inputSpans: [],
     inputDirty: false,
+    importedFileName: null,
+    dragDepth: 0,
     pointerDownPos: null,
     feedbackTimer: null,
+    copyBtnTimer: null,
   };
 
   function showFeedback(message) {
@@ -56,6 +64,25 @@
         feedbackMsg.textContent = "";
         state.feedbackTimer = null;
       }, 2400);
+    }
+  }
+
+  function resetCopyButtonLabel() {
+    if (state.copyBtnTimer !== null) {
+      window.clearTimeout(state.copyBtnTimer);
+      state.copyBtnTimer = null;
+    }
+    btnCopy.textContent = "Copy output";
+    btnCopy.classList.remove("is-copied");
+  }
+
+  function updateFileBadge() {
+    if (state.importedFileName) {
+      inputFileBadge.textContent = state.importedFileName;
+      inputFileBadge.classList.remove("is-hidden");
+    } else {
+      inputFileBadge.textContent = "";
+      inputFileBadge.classList.add("is-hidden");
     }
   }
 
@@ -334,12 +361,16 @@
   function resetRam() {
     engine.reset();
     inputText.value = "";
+    fileInput.value = "";
     state.lastMode = null;
     state.lastOutput = "";
     state.lastInputHl = [];
     state.lastOutputHl = [];
     state.inputSpans = [];
     state.inputDirty = false;
+    state.importedFileName = null;
+    resetCopyButtonLabel();
+    updateFileBadge();
     if (exclusionsDialog.open) {
       exclusionsDialog.close();
     }
@@ -355,12 +386,77 @@
     }
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       navigator.clipboard.writeText(state.lastOutput).then(
-        () => showFeedback("Output copied"),
+        () => {
+          resetCopyButtonLabel();
+          btnCopy.textContent = "Copied!";
+          btnCopy.classList.add("is-copied");
+          state.copyBtnTimer = window.setTimeout(() => {
+            resetCopyButtonLabel();
+          }, 1500);
+        },
         () => showFeedback("Unable to access clipboard")
       );
       return;
     }
     showFeedback("Manual copy required in this browser");
+  }
+
+  function buildDownloadFilename() {
+    const suffix = state.lastMode === "deanon" ? "restored" : "anonymized";
+    if (!state.importedFileName) {
+      return "llmanon-" + suffix + ".txt";
+    }
+    const raw = state.importedFileName.replace(/[\\/:*?"<>|]/g, "_");
+    const dotIdx = raw.lastIndexOf(".");
+    if (dotIdx > 0 && dotIdx < raw.length - 1) {
+      return raw.slice(0, dotIdx) + "." + suffix + raw.slice(dotIdx);
+    }
+    return raw + "." + suffix + ".txt";
+  }
+
+  function downloadOutput() {
+    if (!state.lastOutput) {
+      showFeedback("No output to download.");
+      return;
+    }
+    const filename = buildDownloadFilename();
+    const blob = new Blob([state.lastOutput], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showFeedback("Downloaded " + filename);
+  }
+
+  function loadLocalFile(file) {
+    if (!file) {
+      return;
+    }
+    if (file.size > MAX_IMPORT_BYTES) {
+      showFeedback("File too large (max 5 MB in RAM).");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const content = typeof reader.result === "string" ? reader.result : "";
+      inputText.value = content;
+      state.importedFileName = file.name || "local-file.txt";
+      state.inputDirty = true;
+      state.inputSpans = [];
+      inputBackdrop.textContent = "";
+      inputShell.classList.remove("diff-active");
+      updateFileBadge();
+      updateCounters();
+      showFeedback("Loaded in RAM: " + state.importedFileName);
+    };
+    reader.onerror = () => {
+      showFeedback("Unable to read local file.");
+    };
+    reader.readAsText(file, "utf-8");
   }
 
   function syncPanelScroll(source, target) {
@@ -379,6 +475,125 @@
       state.syncing = false;
     });
   }
+
+  // Topbar info popovers (hover on desktop, click to pin/toggle for mobile & desktop)
+  function closeAllPopovers(exceptWrap) {
+    for (let i = 0; i < popoverWraps.length; i += 1) {
+      const wrap = popoverWraps[i];
+      if (wrap === exceptWrap) {
+        continue;
+      }
+      wrap.classList.remove("is-open");
+      const trig = wrap.querySelector("[data-popover-trigger]");
+      if (trig) {
+        trig.setAttribute("aria-expanded", "false");
+      }
+    }
+  }
+
+  for (let i = 0; i < popoverWraps.length; i += 1) {
+    const wrap = popoverWraps[i];
+    const trigger = wrap.querySelector("[data-popover-trigger]");
+    if (!trigger) {
+      continue;
+    }
+    trigger.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const willOpen = !wrap.classList.contains("is-open");
+      closeAllPopovers(willOpen ? wrap : null);
+      wrap.classList.toggle("is-open", willOpen);
+      trigger.setAttribute("aria-expanded", String(willOpen));
+    });
+  }
+
+  document.addEventListener("click", (event) => {
+    for (let i = 0; i < popoverWraps.length; i += 1) {
+      if (popoverWraps[i].contains(event.target)) {
+        return;
+      }
+    }
+    closeAllPopovers(null);
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeAllPopovers(null);
+    }
+  });
+
+  // Local file import via button & drag-and-drop (FileReader, 100% RAM)
+  btnImport.addEventListener("click", () => {
+    fileInput.value = "";
+    fileInput.click();
+  });
+
+  fileInput.addEventListener("change", () => {
+    if (fileInput.files && fileInput.files.length > 0) {
+      loadLocalFile(fileInput.files[0]);
+      fileInput.value = "";
+    }
+  });
+
+  function hasDraggedFiles(event) {
+    return (
+      event.dataTransfer &&
+      event.dataTransfer.types &&
+      Array.prototype.indexOf.call(event.dataTransfer.types, "Files") !== -1
+    );
+  }
+
+  inputShell.addEventListener("dragenter", (event) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    state.dragDepth += 1;
+    inputShell.classList.add("is-dragover");
+  });
+
+  inputShell.addEventListener("dragover", (event) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  });
+
+  inputShell.addEventListener("dragleave", (event) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    state.dragDepth = Math.max(0, state.dragDepth - 1);
+    if (state.dragDepth === 0) {
+      inputShell.classList.remove("is-dragover");
+    }
+  });
+
+  inputShell.addEventListener("drop", (event) => {
+    if (!hasDraggedFiles(event)) {
+      return;
+    }
+    event.preventDefault();
+    state.dragDepth = 0;
+    inputShell.classList.remove("is-dragover");
+    if (event.dataTransfer.files && event.dataTransfer.files.length > 0) {
+      loadLocalFile(event.dataTransfer.files[0]);
+    }
+  });
+
+  // Prevent browser from navigating away if a file is dropped outside INPUT
+  window.addEventListener("dragover", (event) => {
+    if (hasDraggedFiles(event)) {
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener("drop", (event) => {
+    if (hasDraggedFiles(event)) {
+      event.preventDefault();
+    }
+  });
 
   // INPUT events: editing, scrolling, and direct click on highlights
   inputText.addEventListener("input", () => {
@@ -451,6 +666,7 @@
   btnDeanon.addEventListener("click", doDeanon);
   btnReset.addEventListener("click", resetRam);
   btnCopy.addEventListener("click", copyOutput);
+  btnDownload.addEventListener("click", downloadOutput);
 
   btnScroll.addEventListener("click", () => {
     state.syncScroll = !state.syncScroll;
@@ -464,39 +680,6 @@
     btnDiff.setAttribute("aria-pressed", String(state.showDiff));
     renderViews();
   });
-
-  // Privacy info popover (click to pin/toggle for mobile and desktop)
-  function setPrivacyPopoverOpen(open) {
-    if (!privacyPopoverWrap || !privacyInfoBtn) {
-      return;
-    }
-    privacyPopoverWrap.classList.toggle("is-open", open);
-    privacyInfoBtn.setAttribute("aria-expanded", String(open));
-  }
-
-  if (privacyInfoBtn && privacyPopoverWrap) {
-    privacyInfoBtn.addEventListener("click", (event) => {
-      event.stopPropagation();
-      const next = !privacyPopoverWrap.classList.contains("is-open");
-      setPrivacyPopoverOpen(next);
-    });
-
-    document.addEventListener("click", (event) => {
-      if (
-        privacyPopoverWrap.classList.contains("is-open") &&
-        !privacyPopoverWrap.contains(event.target)
-      ) {
-        setPrivacyPopoverOpen(false);
-      }
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && privacyPopoverWrap.classList.contains("is-open")) {
-        setPrivacyPopoverOpen(false);
-        privacyInfoBtn.focus();
-      }
-    });
-  }
 
   // Exclusions dialog
   exclusionsBtn.addEventListener("click", () => {
@@ -527,6 +710,8 @@
   window.addEventListener("pagehide", () => {
     engine.reset();
     inputText.value = "";
+    fileInput.value = "";
+    state.importedFileName = null;
     outputView.textContent = "";
   });
 

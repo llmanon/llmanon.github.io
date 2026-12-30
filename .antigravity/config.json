@@ -134,6 +134,7 @@
         ],
         "release_assets": [
           "llmanon-offline.zip",
+          "llmanon-local.html",
           "llmanon.py",
           "SHA256SUMS"
         ],

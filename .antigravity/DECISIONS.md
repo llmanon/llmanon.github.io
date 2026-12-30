@@ -112,3 +112,15 @@ Log of architectural decisions maintained across validated milestones.
   - Rename the offline bundle launchers to `llmanon-win.bat` (Windows) and `llmanon-lin.sh` (Linux/macOS).
   - Translate all user-facing strings, comments, docs, launchers, tests, workflows, and governance files to 100% English while keeping all anonymization/deanonymization rules, allowlists, token formats, and security invariants strictly unchanged.
 - **Consequences**: Uniform English experience across desktop app, web console, offline launchers, documentation, and CI/CD with zero functional regression.
+
+---
+
+## ADR-010 — Web Console UX Enhancements & Standalone Single-File `llmanon-local.html`
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: Users need a frictionless offline option requiring zero Python installation and zero OS warnings, plus streamlined web ergonomics (copy button confirmation, uncluttered workspace via a topbar User Guide popover, and RAM-only local file drag-and-drop / download).
+- **Decision**:
+  - Add a topbar **User Guide** popover next to **Local Only · No Data Upload** (hoverable on desktop, click-to-pin for mobile/touch) consolidating all usage, highlight, token compatibility, and RAM-wipe instructions.
+  - Add `Copied!` 1.5 s confirmation state on **Copy output**, RAM-only local file import via drag-and-drop / **Import file** (`FileReader`, 5 MB safety cap, zero upload), and **Download output** via ephemeral `Blob` URLs (`URL.revokeObjectURL`).
+  - Extend `scripts/build_offline_bundle.py` and `.github/workflows/release.yml` to build and publish a deterministic single-file `llmanon-local.html` alongside `llmanon-offline.zip`, `llmanon.py`, and `SHA256SUMS`. Inline CSS and JS in `llmanon-local.html` are authorized strictly via computed CSP `'sha256-...'` hashes (still zero `'unsafe-inline'`, `default-src 'none'`, `connect-src 'none'`).
+- **Consequences**: Zero-install offline execution in any browser while maintaining strict RAM-only and zero-leak CSP guarantees.

@@ -44,7 +44,7 @@ Goal: structure and maintain the **RAM-only** web console (GitHub Pages) and the
 ├── AGENTS.md                        # This file (operational contract for agents)
 ├── README.md                        # Concise root entry point linking to src/ and web/
 ├── scripts/
-│   └── build_offline_bundle.py      # Deterministic builder (llmanon-offline.zip, llmanon.py, SHA256SUMS)
+│   └── build_offline_bundle.py      # Deterministic builder (llmanon-offline.zip, llmanon-local.html, llmanon.py, SHA256SUMS)
 ├── src/
 │   ├── README.md                    # Desktop application documentation
 │   ├── llmanon.py                   # Python / Tkinter desktop app (source of truth for rules)

@@ -17,13 +17,15 @@
       <div class="brand-group">
         <img class="brand-icon" src="favicon.svg" alt="" width="22" height="22">
         <h1 class="brand-title">llmanon</h1>
-        <div id="privacy-popover-wrap" class="privacy-wrap">
+
+        <div class="popover-wrap" data-popover-wrap>
           <button
             id="privacy-info-btn"
             type="button"
             class="pill pill-ram pill-info-trigger"
             aria-expanded="false"
             aria-controls="privacy-popover"
+            data-popover-trigger
           >
             <span class="status-dot" aria-hidden="true"></span>
             <span>Local Only · No Data Upload</span>
@@ -32,21 +34,46 @@
           <div id="privacy-popover" class="info-popover" role="region" aria-label="Privacy and RAM-only details">
             <p class="info-popover-title">100% Local · RAM-Only Architecture</p>
             <ul class="info-popover-list">
-              <li><strong>RAM-only execution:</strong> all anonymization and deanonymization runs strictly in volatile memory.</li>
+              <li><strong>RAM-only execution:</strong> all anonymization, deanonymization, and file reads run strictly in volatile memory.</li>
               <li><strong>Zero data upload:</strong> nothing is ever uploaded or shared with the author, GitHub, or any third party (enforced by a strict zero-network CSP).</li>
               <li><strong>Nothing saved in your browser:</strong> no cookies and no browser persistence — refreshing (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes everything immediately.</li>
-              <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> to run locally with no internet connection at all.</li>
+              <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) to run locally with no internet connection at all.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="popover-wrap" data-popover-wrap>
+          <button
+            id="guide-info-btn"
+            type="button"
+            class="pill pill-guide pill-info-trigger"
+            aria-expanded="false"
+            aria-controls="guide-popover"
+            data-popover-trigger
+          >
+            <span>User Guide</span>
+            <span class="info-circle info-circle-muted" aria-hidden="true">?</span>
+          </button>
+          <div id="guide-popover" class="info-popover info-popover-wide" role="region" aria-label="User guide">
+            <p class="info-popover-title info-popover-title-neutral">How to use llmanon</p>
+            <ul class="info-popover-list">
+              <li><strong>Anonymize / Deanonymize:</strong> paste text or drop a file into <strong>INPUT</strong>, then click <strong>Anonymize →</strong> (<code>Ctrl+Enter</code>) or <strong>← Deanonymize</strong> (<code>Ctrl+Shift+Enter</code>).</li>
+              <li><strong>Interactive highlights (INPUT):</strong> click a <strong>red / yellow</strong> highlight to exclude or restore a value for this session; click a <strong>blue</strong> highlight to undo a manual mask.</li>
+              <li><strong>Manual masking:</strong> select any text in <strong>INPUT</strong> and click <strong>Manual</strong> to replace it with <code>@@MASKED_N@@</code>.</li>
+              <li><strong>Local file import &amp; export:</strong> drag &amp; drop a <code>.log</code>, <code>.yaml</code>, <code>.env</code>, or <code>.json</code> file into <strong>INPUT</strong> (or click <strong>Import file</strong>) — read locally in RAM only. Use <strong>Copy output</strong> or <strong>Download output</strong> to save the result.</li>
+              <li><strong>Token compatibility &amp; reset:</strong> tokens match <code>src/llmanon.py</code> (<code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code>). Reloading (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</li>
             </ul>
           </div>
         </div>
       </div>
+
       <div class="topbar-actions">
         <a
           class="btn btn-ghost btn-sm"
           href="https://github.com/llmanon/llmanon.github.io/releases/latest"
           target="_blank"
           rel="noopener noreferrer"
-          title="Download the standalone offline bundle from GitHub Releases"
+          title="Download the offline bundle or standalone llmanon-local.html from GitHub Releases"
         >
           Offline bundle
         </a>
@@ -67,20 +94,34 @@
         <div class="panel-header">
           <div class="panel-header-left">
             <h2 id="input-heading" class="panel-title">INPUT</h2>
-            <p class="panel-hint">Click red/yellow = exclude/restore · Click blue = undo manual · Select + Manual</p>
+            <span id="input-file-badge" class="file-badge is-hidden"></span>
           </div>
-          <span class="panel-meta" id="input-meta">0 chars</span>
+          <div class="panel-actions">
+            <span class="panel-meta" id="input-meta">0 chars</span>
+            <input
+              id="file-input"
+              type="file"
+              class="is-hidden"
+              accept=".log,.yaml,.yml,.env,.json,.txt,.cfg,.conf,.ini,.toml,.xml,.csv,.md,.py,.sh,.ps1,.tf,.hcl,.sql,text/*"
+            >
+            <button id="btn-import" type="button" class="btn btn-sm" title="Load a local text/config file into RAM (zero upload)">
+              Import file
+            </button>
+          </div>
         </div>
 
         <div id="input-shell" class="editor-shell">
           <div id="input-backdrop" class="editor-backdrop" aria-hidden="true"></div>
+          <div id="drop-overlay" class="drop-overlay" aria-hidden="true">
+            <span class="drop-overlay-label">Drop local file here — read strictly in RAM (zero upload)</span>
+          </div>
           <textarea
             id="input-text"
             class="editor-textarea"
             spellcheck="false"
             autocomplete="off"
             autocapitalize="off"
-            placeholder="Paste sensitive text to anonymize (secrets, DSNs, IPs, emails, domains) or an LLM response containing @@TYPE_N@@ tokens..."
+            placeholder="Paste sensitive text, drop a .log / .yaml / .env / .json file here, or paste an LLM response with @@TYPE_N@@ tokens..."
           ></textarea>
         </div>
       </section>
@@ -118,9 +159,14 @@
             <h2 id="output-heading" class="panel-title">OUTPUT</h2>
             <span id="feedback-msg" class="feedback-text" aria-live="polite"></span>
           </div>
-          <button id="btn-copy" type="button" class="btn btn-sm">
-            Copy output
-          </button>
+          <div class="panel-actions">
+            <button id="btn-download" type="button" class="btn btn-sm" title="Download output as a local file">
+              Download output
+            </button>
+            <button id="btn-copy" type="button" class="btn btn-sm">
+              Copy output
+            </button>
+          </div>
         </div>
 
         <div class="output-shell">
@@ -128,11 +174,6 @@
         </div>
       </section>
     </main>
-
-    <footer class="footer">
-      <span>Tokens compatible with <code>src/llmanon.py</code>: <code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code></span>
-      <span>Reloading (F5) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</span>
-    </footer>
   </div>
 
   <dialog id="exclusions-dialog" class="modal" aria-labelledby="exclusions-title">
