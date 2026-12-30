@@ -853,7 +853,7 @@ class AnonymizerApp:
         self.root = root
         self.mono = _pick_mono_font()
 
-        root.title("llmanon — Code Sanitizer")
+        root.title("llmanon > Code Sanitizer")
         root.geometry("1220x780")
         root.minsize(920, 560)
         root.configure(bg=THEME["bg"])
