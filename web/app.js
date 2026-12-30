@@ -1014,9 +1014,9 @@
         ctx.lineTo(cx - s * 0.42, cy + s * 0.68);
         ctx.stroke();
       } else if (stageIndex === 2) {
-        // LLM AI sparkle (4-point star + subtle secondary dot)
-        const rOut = s * 0.92;
-        const rIn = s * 0.24;
+        // LLM AI sparkle (filled 4-point star + subtle secondary dot)
+        const rOut = s * 0.98;
+        const rIn = s * 0.28;
         ctx.beginPath();
         ctx.moveTo(cx, cy - rOut);
         ctx.quadraticCurveTo(cx + rIn * 0.45, cy - rIn * 0.45, cx + rOut, cy);
@@ -1024,10 +1024,10 @@
         ctx.quadraticCurveTo(cx - rIn * 0.45, cy + rIn * 0.45, cx - rOut, cy);
         ctx.quadraticCurveTo(cx - rIn * 0.45, cy - rIn * 0.45, cx, cy - rOut);
         ctx.closePath();
-        ctx.stroke();
+        ctx.fill();
 
         ctx.beginPath();
-        ctx.arc(cx + s * 0.72, cy - s * 0.68, 1.15, 0, Math.PI * 2);
+        ctx.arc(cx + s * 0.72, cy - s * 0.68, 1.25, 0, Math.PI * 2);
         ctx.fill();
       } else if (stageIndex === 3) {
         // Deanonymize: <
