@@ -13,6 +13,6 @@
 - **Offline Bundle** → [GitHub Releases](https://github.com/llmanon/llmanon.github.io/releases/latest)
   - **`llmanon-offline.zip`** (`llmanon-local.html`, `llmanon.py`, `llmanon-win.bat`, `llmanon-lin.sh`, `README.txt`), standalone **`llmanon-local.html`**, standalone **`llmanon.py`**, and **`SHA256SUMS`**.
 
-## Governance & Security Guarantees
+## Security & Privacy Guarantees
 
-Architecture rules, security invariants (RAM-only, zero-leak CSP, zero client data), and Architecture Decision Records are maintained in [`AGENTS.md`](AGENTS.md), [`.antigravity/config.json`](.antigravity/config.json), and [`.antigravity/DECISIONS.md`](.antigravity/DECISIONS.md).
+RAM-only execution rules, strict Content Security Policy (CSP), token format parity, and `SHA256SUMS` verification instructions are documented in [`SECURITY.md`](SECURITY.md).

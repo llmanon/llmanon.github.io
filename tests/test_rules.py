@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
-import json
 import re
 import shutil
 import subprocess
@@ -375,23 +374,22 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
                     f"Forbidden API/pattern '{token}' found in {file_path.relative_to(WEB_DIR)}",
                 )
 
-    def test_governance_and_preserved_files(self) -> None:
+    def test_security_policy_and_preserved_files(self) -> None:
         for rel in (
-            "AGENTS.md",
-            ".antigravity/config.json",
-            ".antigravity/DECISIONS.md",
             "README.md",
+            "SECURITY.md",
+            ".gitignore",
             "src/llmanon.py",
             "src/README.md",
+            "web/index.html",
         ):
             self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing file: {rel}")
 
-        cfg = json.loads(
-            (REPO_ROOT / ".antigravity" / "config.json").read_text(encoding="utf-8")
-        )
-        self.assertTrue(cfg["invariants"]["ram_only"]["enabled"])
-        self.assertTrue(cfg["invariants"]["csp"]["strict"])
-        self.assertEqual(cfg["invariants"]["token_format"]["manual_label"], "MASKED")
+        security_doc = (REPO_ROOT / "SECURITY.md").read_text(encoding="utf-8")
+        for needle in ("RAM-only", "connect-src 'none'", "@@TYPE_N@@", "@@MASKED_N@@", "SHA256SUMS"):
+            self.assertIn(needle, security_doc)
+
+        self.assertEqual(LLMANON.MANUAL_TOKEN_LABEL, "MASKED")
 
 
 class TestWebJsEngineParity(unittest.TestCase):

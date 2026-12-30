@@ -5,3 +5,7 @@ artifacts/
 dist/
 .env
 *.local.*
+
+# Local AI / agent tooling (never tracked publicly)
+.antigravity/
+AGENTS.md
