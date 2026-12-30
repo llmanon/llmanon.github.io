@@ -12,7 +12,8 @@
   - Matte dark static interface, zero external dependencies, strict CSP, no browser storage, no network calls.
   - Live URL: https://llmanon.github.io/
 - **Offline Bundle** → [GitHub Releases](https://github.com/llmanon/llmanon.github.io/releases/latest)
-  - Ready-to-use `llmanon-offline.zip` (`llmanon.py`, `llmanon-win.bat`, `llmanon-lin.sh`, `README.txt`), standalone `llmanon.py`, and `SHA256SUMS`.
+  - Zero-install single-file **`llmanon-local.html`** (double-click in any browser, zero Python, strict SHA-256 CSP).
+  - Ready-to-use **`llmanon-offline.zip`** (`llmanon.py`, `llmanon-win.bat`, `llmanon-lin.sh`, `README.txt`), standalone **`llmanon.py`**, and **`SHA256SUMS`**.
 
 ## Governance & Security Guarantees
 

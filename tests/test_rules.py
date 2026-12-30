@@ -306,8 +306,13 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertIn("src=", attrs, "<script> tag without src= detected")
             self.assertEqual(body, "", "Forbidden inline script body detected")
 
-        # Offline release link present
+        # Offline release link & key UI labels present
         self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
+        self.assertIn("Local Only · No Data Upload", html)
+        self.assertIn("User Guide", html)
+        self.assertIn("Offline bundle", html)
+        self.assertIn("Import file", html)
+        self.assertIn("Download output", html)
 
     def test_ram_only_zero_leak_static_audit_web(self) -> None:
         forbidden_tokens = (
@@ -420,6 +425,8 @@ assert.strictEqual(eng.getStats().variableCount, 0);
 
 class TestOfflineBundleBuilder(unittest.TestCase):
     def test_deterministic_offline_bundle_and_checksums(self) -> None:
+        import base64
+
         expected_entries = {
             "llmanon/llmanon.py",
             "llmanon/llmanon-win.bat",
@@ -427,28 +434,71 @@ class TestOfflineBundleBuilder(unittest.TestCase):
             "llmanon/README.txt",
         }
         with tempfile.TemporaryDirectory() as tmp1, tempfile.TemporaryDirectory() as tmp2:
-            zip1, py1, sums1 = BUNDLE_MOD.build_offline_bundle(Path(tmp1), REPO_ROOT)
-            zip2, py2, sums2 = BUNDLE_MOD.build_offline_bundle(Path(tmp2), REPO_ROOT)
+            zip1, html1, py1, sums1 = BUNDLE_MOD.build_offline_bundle(Path(tmp1), REPO_ROOT)
+            zip2, html2, py2, sums2 = BUNDLE_MOD.build_offline_bundle(Path(tmp2), REPO_ROOT)
 
             self.assertEqual(zip1.name, "llmanon-offline.zip")
+            self.assertEqual(html1.name, "llmanon-local.html")
             self.assertEqual(py1.name, "llmanon.py")
             self.assertEqual(sums1.name, "SHA256SUMS")
 
-            # Byte-for-byte determinism
+            # Byte-for-byte determinism across all generated artifacts
             self.assertEqual(sums1.read_text(encoding="utf-8"), sums2.read_text(encoding="utf-8"))
             self.assertEqual(zip1.read_bytes(), zip2.read_bytes())
+            self.assertEqual(html1.read_bytes(), html2.read_bytes())
 
-            # SHA256SUMS covers llmanon-offline.zip and llmanon.py
+            # SHA256SUMS covers llmanon-local.html, llmanon-offline.zip, and llmanon.py
+            html_digest = hashlib.sha256(html1.read_bytes()).hexdigest()
             zip_digest = hashlib.sha256(zip1.read_bytes()).hexdigest()
             py_digest = hashlib.sha256(py1.read_bytes()).hexdigest()
             self.assertEqual(
                 sums1.read_text(encoding="utf-8"),
-                f"{zip_digest}  llmanon-offline.zip\n{py_digest}  llmanon.py\n",
+                f"{html_digest}  llmanon-local.html\n"
+                f"{zip_digest}  llmanon-offline.zip\n"
+                f"{py_digest}  llmanon.py\n",
             )
 
             # Standalone llmanon.py matches src/llmanon.py byte-for-byte
             src_bytes = SRC_LLMANON.read_bytes()
             self.assertEqual(py1.read_bytes(), src_bytes)
+
+            # Standalone llmanon-local.html: self-contained, strict SHA-256 CSP, zero unsafe-inline
+            local_html = html1.read_text(encoding="utf-8")
+            self.assertNotIn("styles.css", local_html)
+            self.assertNotIn('src="engine.js"', local_html)
+            self.assertNotIn('src="app.js"', local_html)
+            self.assertNotIn('href="favicon.svg"', local_html)
+            self.assertNotIn('src="favicon.svg"', local_html)
+            self.assertNotIn("unsafe-inline", local_html)
+            self.assertIn("default-src 'none'", local_html)
+            self.assertIn("connect-src 'none'", local_html)
+            self.assertIn("base-uri 'none'", local_html)
+            self.assertIn("form-action 'none'", local_html)
+
+            style_match = re.search(r"<style>([\s\S]*?)</style>", local_html)
+            script_match = re.search(r"<script>([\s\S]*?)</script>", local_html)
+            self.assertIsNotNone(style_match)
+            self.assertIsNotNone(script_match)
+            css_hash = "sha256-" + base64.b64encode(
+                hashlib.sha256(style_match.group(1).encode("utf-8")).digest()
+            ).decode("ascii")
+            js_hash = "sha256-" + base64.b64encode(
+                hashlib.sha256(script_match.group(1).encode("utf-8")).digest()
+            ).decode("ascii")
+            self.assertIn(f"style-src '{css_hash}'", local_html)
+            self.assertIn(f"script-src '{js_hash}'", local_html)
+
+            for forbidden in (
+                "localStorage",
+                "sessionStorage",
+                "indexedDB",
+                "document.cookie",
+                "fetch(",
+                "XMLHttpRequest",
+                "sendBeacon",
+                "innerHTML",
+            ):
+                self.assertNotIn(forbidden, local_html)
 
             with zipfile.ZipFile(zip1, "r") as zf:
                 self.assertEqual(set(zf.namelist()), expected_entries)
@@ -490,7 +540,13 @@ class TestOfflineBundleBuilder(unittest.TestCase):
 
                 # Concise English README.txt
                 readme_text = zf.read("llmanon/README.txt").decode("utf-8")
-                for needle in ("RAM-only", "llmanon-win.bat", "llmanon-lin.sh", "SHA256SUMS"):
+                for needle in (
+                    "RAM-only",
+                    "llmanon-win.bat",
+                    "llmanon-lin.sh",
+                    "llmanon-local.html",
+                    "SHA256SUMS",
+                ):
                     self.assertIn(needle, readme_text)
 
 
