@@ -1,7 +1,11 @@
+from __future__ import annotations
+
 import ctypes
+from pathlib import Path
 import re
 import tkinter as tk
 import tkinter.font
+import webbrowser
 
 PUBLIC_DOMAIN_ALLOWLIST = {
     "github.com",
@@ -166,36 +170,60 @@ REAL_TLDS = {
 PARTIAL_DOMAIN_KEEP_LABELS = 2
 
 MANUAL_TOKEN_LABEL = "MASKED"
+MAX_IMPORT_BYTES = 5 * 1024 * 1024
+RELEASES_URL = "https://github.com/llmanon/llmanon.github.io/releases/latest"
 
 THEME = {
-    "bg": "#0e1116",
-    "panel": "#161b22",
-    "panel_alt": "#11161d",
-    "border": "#2a313c",
-    "text": "#e6edf3",
-    "muted": "#8b949e",
-    "accent": "#238636",
-    "accent_hover": "#2ea043",
-    "accent_border": "#2ea043",
-    "btn_bg": "#21262d",
-    "btn_hover": "#30363d",
-    "active_bg": "#1f3a5f",
-    "active_border": "#58a6ff",
-    "danger_bg": "#2a1619",
-    "danger_hover": "#3d1e22",
-    "danger_fg": "#f85149",
-    "danger_border": "#5c262b",
-    "diff_red_bg": "#4c2329",
-    "diff_red_fg": "#ffd6d6",
-    "diff_green_bg": "#1f3d29",
-    "diff_green_fg": "#c8f7d6",
-    "excluded_bg": "#4a3f1a",
-    "excluded_fg": "#fff0b3",
-    "manual_bg": "#1b3554",
-    "manual_fg": "#c9e4ff",
-    "scroll_thumb": "#30363d",
-    "scroll_hover": "#484f58",
-    "selection": "#1f6feb",
+    "bg": "#111317",
+    "panel": "#07080a",
+    "panel_alt": "#0a0c10",
+    "surface": "#141820",
+    "dock_bg": "#0b0d11",
+    "border": "#22262e",
+    "border_hover": "#3b4454",
+    "border_focus": "#4d596e",
+    "text": "#f2f4f8",
+    "muted": "#8b95a5",
+    "accent": "#1f7a44",
+    "accent_hover": "#269352",
+    "accent_border": "#2ea05a",
+    "btn_bg": "#161a21",
+    "btn_hover": "#212733",
+    "btn_border": "#2d3441",
+    "btn_in_bg": "#11141a",
+    "btn_in_hover": "#1c212b",
+    "active_bg": "#132a3a",
+    "active_hover": "#19384d",
+    "active_border": "#38bdf8",
+    "active_fg": "#e0f2fe",
+    "dot_off": "#4b5563",
+    "danger_bg": "#291417",
+    "danger_hover": "#3a1b20",
+    "danger_fg": "#ff8e96",
+    "danger_border": "#6c2a32",
+    "green_bg": "#13261b",
+    "green_hover": "#1a3626",
+    "green_fg": "#c2f5d3",
+    "green_border": "#266941",
+    "blue_bg": "#122033",
+    "blue_hover": "#192d47",
+    "blue_fg": "#b8dcff",
+    "blue_border": "#37659c",
+    "yellow_bg": "#262010",
+    "yellow_hover": "#362d16",
+    "yellow_fg": "#fae7a5",
+    "yellow_border": "#7d672b",
+    "diff_red_bg": "#451c22",
+    "diff_red_fg": "#ffd0d5",
+    "diff_green_bg": "#143824",
+    "diff_green_fg": "#c2f5d3",
+    "excluded_bg": "#3e3415",
+    "excluded_fg": "#fae7a5",
+    "manual_bg": "#16304c",
+    "manual_fg": "#c2e2ff",
+    "scroll_thumb": "#282f3b",
+    "scroll_hover": "#404a5c",
+    "selection": "#1c4a6b",
 }
 
 SECRET_KEYS = (
@@ -308,7 +336,18 @@ RULES = [
 ]
 
 
-def apply_windows_dark_titlebar(root: tk.Tk) -> None:
+def _pick_mono_font() -> str:
+    try:
+        fams = set(tkinter.font.families())
+        for candidate in ("Cascadia Mono", "JetBrains Mono", "Consolas", "DejaVu Sans Mono"):
+            if candidate in fams:
+                return candidate
+    except Exception:
+        pass
+    return "Consolas"
+
+
+def apply_windows_dark_titlebar(root: tk.Tk | tk.Toplevel) -> None:
     try:
         root.update_idletasks()
         hwnd = ctypes.windll.user32.GetParent(root.winfo_id())
@@ -339,7 +378,55 @@ def draw_rounded_rect(canvas: tk.Canvas, x1, y1, x2, y2, r, **kwargs):
     return canvas.create_polygon(pts, smooth=True, splinesteps=12, **kwargs)
 
 
+class TerminalTab(tk.Canvas):
+    """Fused folder-style tab sitting flush on the top border of a matte-black terminal."""
+
+    def __init__(self, parent, title: str, mono: str):
+        self.title_text = title
+        self.font = (mono, 8, "bold")
+        measure_font = tkinter.font.Font(family=mono, size=8, weight="bold")
+        w = measure_font.measure(title) + 28
+        h = 26
+        super().__init__(
+            parent,
+            width=w,
+            height=h,
+            bg=THEME["bg"],
+            highlightthickness=0,
+            bd=0,
+        )
+        self._border_color = THEME["border"]
+        self._draw()
+
+    def set_focused(self, focused: bool) -> None:
+        self._border_color = THEME["border_focus"] if focused else THEME["border"]
+        self._draw()
+
+    def _draw(self) -> None:
+        self.delete("all")
+        w = int(self["width"])
+        h = int(self["height"])
+        r = 8
+        # Fill tab seamlessly down to the bottom edge
+        draw_rounded_rect(
+            self,
+            1,
+            1,
+            w - 1,
+            h + r,
+            r,
+            fill=THEME["panel"],
+            outline=self._border_color,
+            width=1,
+        )
+        # Mask bottom outline so tab merges cleanly with terminal top border
+        self.create_line(2, h - 1, w - 2, h - 1, fill=THEME["panel"], width=2)
+        self.create_text(w / 2, h / 2 + 1, text=self.title_text, fill=THEME["text"], font=self.font)
+
+
 class RoundedButton(tk.Canvas):
+    """Pill-shaped matte button supporting variants, toggle indicators, and dynamic resizing."""
+
     def __init__(
         self,
         parent,
@@ -347,43 +434,40 @@ class RoundedButton(tk.Canvas):
         command,
         primary: bool = False,
         danger: bool = False,
-        radius: int = 8,
+        variant: str | None = None,
+        radius: int | None = None,
+        height: int = 29,
+        font_size: int = 9,
         bg_parent: str | None = None,
+        mono: str | None = None,
+        toggle: bool = False,
+        dot_color: str | None = None,
     ):
-        if primary:
-            self.bg_normal = THEME["accent"]
-            self.bg_hover = THEME["accent_hover"]
-            self.fg = "#ffffff"
-            self.outline = THEME["accent_border"]
-            font_weight = "bold"
-        elif danger:
-            self.bg_normal = THEME["danger_bg"]
-            self.bg_hover = THEME["danger_hover"]
-            self.fg = THEME["danger_fg"]
-            self.outline = THEME["danger_border"]
-            font_weight = "normal"
-        else:
-            self.bg_normal = THEME["btn_bg"]
-            self.bg_hover = THEME["btn_hover"]
-            self.fg = THEME["text"]
-            self.outline = THEME["border"]
-            font_weight = "normal"
+        if variant is None:
+            if primary:
+                variant = "primary"
+            elif danger:
+                variant = "danger"
+            else:
+                variant = "default"
 
         self.text = text
         self.command = command
-        self.radius = radius
-        self.font = ("Segoe UI", 9, font_weight)
+        self.btn_height = height
+        self.radius = radius if radius is not None else height // 2
+        self.font_family = mono or _pick_mono_font()
+        self.font_size = font_size
         self._hover = False
+        self._is_toggle = toggle
         self._active_toggle = False
+        self._static_dot = dot_color
 
-        measure_font = tkinter.font.Font(family="Segoe UI", size=9, weight=font_weight)
-        w = measure_font.measure(text) + 28
-        h = 32
+        self._apply_variant_colors(variant)
 
         super().__init__(
             parent,
-            width=w,
-            height=h,
+            width=self._compute_width(),
+            height=self.btn_height,
             bg=bg_parent or THEME["bg"],
             highlightthickness=0,
             bd=0,
@@ -394,22 +478,104 @@ class RoundedButton(tk.Canvas):
         self.bind("<Leave>", self._on_leave)
         self.bind("<Button-1>", self._on_click)
 
+    def _apply_variant_colors(self, variant: str) -> None:
+        self.variant = variant
+        if variant == "primary":
+            self.bg_normal = THEME["accent"]
+            self.bg_hover = THEME["accent_hover"]
+            self.fg = "#ffffff"
+            self.outline = THEME["accent_border"]
+            self.font_weight = "bold"
+        elif variant == "danger":
+            self.bg_normal = THEME["danger_bg"]
+            self.bg_hover = THEME["danger_hover"]
+            self.fg = THEME["danger_fg"]
+            self.outline = THEME["danger_border"]
+            self.font_weight = "normal"
+        elif variant == "green":
+            self.bg_normal = THEME["green_bg"]
+            self.bg_hover = THEME["green_hover"]
+            self.fg = THEME["green_fg"]
+            self.outline = THEME["green_border"]
+            self.font_weight = "normal"
+        elif variant == "blue":
+            self.bg_normal = THEME["blue_bg"]
+            self.bg_hover = THEME["blue_hover"]
+            self.fg = THEME["blue_fg"]
+            self.outline = THEME["blue_border"]
+            self.font_weight = "normal"
+        elif variant == "yellow":
+            self.bg_normal = THEME["yellow_bg"]
+            self.bg_hover = THEME["yellow_hover"]
+            self.fg = THEME["yellow_fg"]
+            self.outline = THEME["yellow_border"]
+            self.font_weight = "normal"
+        elif variant == "in_terminal":
+            self.bg_normal = THEME["btn_in_bg"]
+            self.bg_hover = THEME["btn_in_hover"]
+            self.fg = THEME["text"]
+            self.outline = THEME["border"]
+            self.font_weight = "normal"
+        elif variant == "in_terminal_muted":
+            self.bg_normal = THEME["btn_in_bg"]
+            self.bg_hover = THEME["btn_in_hover"]
+            self.fg = THEME["muted"]
+            self.outline = THEME["border"]
+            self.font_weight = "normal"
+        else:
+            self.bg_normal = THEME["btn_bg"]
+            self.bg_hover = THEME["btn_hover"]
+            self.fg = THEME["text"] if not self._is_toggle else THEME["muted"]
+            self.outline = THEME["btn_border"]
+            self.font_weight = "normal"
+
+        self.font = (self.font_family, self.font_size, self.font_weight)
+
+    def _compute_width(self) -> int:
+        weight = "bold" if (self.font_weight == "bold" or self._active_toggle) else "normal"
+        measure_font = tkinter.font.Font(
+            family=self.font_family,
+            size=self.font_size,
+            weight=weight,
+        )
+        extra = 24
+        if self._is_toggle or self._static_dot:
+            extra += 12
+        return measure_font.measure(self.text) + extra
+
+    def set_text(self, new_text: str) -> None:
+        self.text = new_text
+        self.configure(width=self._compute_width())
+        self._draw()
+
+    def set_variant(self, variant: str) -> None:
+        self._apply_variant_colors(variant)
+        self.configure(width=self._compute_width())
+        self._draw()
+
     def set_active_toggle(self, active: bool) -> None:
+        self._is_toggle = True
         self._active_toggle = active
+        self.configure(width=self._compute_width())
         self._draw()
 
     def _draw(self) -> None:
         self.delete("all")
         w = int(self["width"])
-        h = int(self["height"])
-        if self._active_toggle:
-            fill = THEME["active_bg"] if not self._hover else "#274c7a"
-            outline = THEME["active_border"]
-            fg = "#ffffff"
+        h = self.btn_height
+        if self._is_toggle and self._active_toggle:
+            fill = THEME["active_hover"] if self._hover else THEME["active_bg"]
+            outline = "#7dd3fc" if self._hover else THEME["active_border"]
+            fg = THEME["active_fg"]
+            font = (self.font_family, self.font_size, "bold")
+            dot = THEME["active_border"]
         else:
             fill = self.bg_hover if self._hover else self.bg_normal
-            outline = self.outline
-            fg = self.fg
+            outline = THEME["border_hover"] if (self._hover and self.variant in ("default", "in_terminal", "in_terminal_muted")) else self.outline
+            fg = THEME["text"] if (self._hover and self.variant == "in_terminal_muted") else self.fg
+            font = self.font
+            dot = self._static_dot or (THEME["dot_off"] if self._is_toggle else None)
+
         draw_rounded_rect(
             self,
             1,
@@ -421,7 +587,14 @@ class RoundedButton(tk.Canvas):
             outline=outline,
             width=1,
         )
-        self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=self.font)
+
+        if dot:
+            dot_x = 12
+            dot_y = h / 2
+            self.create_oval(dot_x - 3, dot_y - 3, dot_x + 3, dot_y + 3, fill=dot, outline="")
+            self.create_text((w + 10) / 2, h / 2, text=self.text, fill=fg, font=font)
+        else:
+            self.create_text(w / 2, h / 2, text=self.text, fill=fg, font=font)
 
     def _on_enter(self, _e) -> None:
         self._hover = True
@@ -437,17 +610,27 @@ class RoundedButton(tk.Canvas):
 
 
 class DarkTextPanel(tk.Frame):
-    def __init__(self, parent, height: int = 15, readonly: bool = False, on_scroll=None):
+    def __init__(
+        self,
+        parent,
+        height: int = 14,
+        readonly: bool = False,
+        on_scroll=None,
+        on_focus_change=None,
+        mono: str | None = None,
+    ):
         super().__init__(
             parent,
             bg=THEME["panel"],
             highlightthickness=1,
             highlightbackground=THEME["border"],
-            highlightcolor="#58a6ff",
+            highlightcolor=THEME["border_focus"],
         )
         self.on_scroll = on_scroll
-        mono = "Cascadia Mono" if "Cascadia Mono" in tkinter.font.families() else "Consolas"
+        self.on_focus_change = on_focus_change
+        mono_fam = mono or _pick_mono_font()
 
+        # Reserve symmetric top/bottom clearance inside the matte-black terminal so corner docks never cover lines
         self.text = tk.Text(
             self,
             height=height,
@@ -459,9 +642,9 @@ class DarkTextPanel(tk.Frame):
             selectforeground="#ffffff",
             relief="flat",
             bd=0,
-            padx=12,
-            pady=10,
-            font=(mono, 10),
+            padx=14,
+            pady=36,
+            font=(mono_fam, 10),
             undo=not readonly,
             state="normal",
         )
@@ -506,12 +689,19 @@ class DarkTextPanel(tk.Frame):
         self._drag_start_y = 0
 
         self.text.configure(yscrollcommand=self._on_text_scroll)
+        self.text.bind("<FocusIn>", lambda _e: self._notify_focus(True), add="+")
+        self.text.bind("<FocusOut>", lambda _e: self._notify_focus(False), add="+")
         self.scrollbar.bind("<Configure>", lambda _e: self._redraw_thumb())
         self.scrollbar.bind("<Motion>", self._on_sb_motion)
         self.scrollbar.bind("<Leave>", self._on_sb_leave)
         self.scrollbar.bind("<Button-1>", self._on_sb_press)
         self.scrollbar.bind("<B1-Motion>", self._on_sb_drag)
         self.scrollbar.bind("<ButtonRelease-1>", self._on_sb_release)
+
+    def _notify_focus(self, focused: bool) -> None:
+        self.configure(highlightbackground=THEME["border_focus"] if focused else THEME["border"])
+        if callable(self.on_focus_change):
+            self.on_focus_change(focused)
 
     def _on_text_scroll(self, first: str, last: str) -> None:
         self._first = float(first)
@@ -536,7 +726,7 @@ class DarkTextPanel(tk.Frame):
         y1 = max(2, int(self._first * h))
         y2 = min(h - 2, max(y1 + 28, int(self._last * h)))
         color = THEME["scroll_hover"] if (self._hover_thumb or self._dragging) else THEME["scroll_thumb"]
-        draw_rounded_rect(self.scrollbar, 2, y1, 10, y2, 4, fill=color, outline="")
+        draw_rounded_rect(self.scrollbar, 2, y1, 10, y2, 4, fill=color, outline="", tags="thumb")
 
     def _on_sb_motion(self, e) -> None:
         self._hover_thumb = True
@@ -661,9 +851,11 @@ class DarkTextPanel(tk.Frame):
 class AnonymizerApp:
     def __init__(self, root: tk.Tk):
         self.root = root
+        self.mono = _pick_mono_font()
+
         root.title("llmanon — Code Sanitizer")
-        root.geometry("1120x740")
-        root.minsize(820, 520)
+        root.geometry("1220x780")
+        root.minsize(920, 560)
         root.configure(bg=THEME["bg"])
         apply_windows_dark_titlebar(root)
 
@@ -675,115 +867,632 @@ class AnonymizerApp:
         self.session_allowlist: set[str] = set()
         self.sync_scroll = True
         self.show_diff = True
+        self.last_mode: str | None = None
+        self.imported_filename: str | None = None
         self._last_input_hl: list[str] = []
         self._last_output_hl: list[str] = []
         self._last_input_tag = "diff_red"
         self._last_output_tag = "diff_green"
         self._syncing = False
         self._excl_win: tk.Toplevel | None = None
+        self._vars_win: tk.Toplevel | None = None
+        self._info_win: tk.Toplevel | None = None
+        self._info_key: str | None = None
         self._press_idx: str | None = None
+        self._feedback_after: str | None = None
+        self._copy_after: str | None = None
 
-        header = tk.Frame(root, bg=THEME["bg"])
-        header.pack(fill="x", padx=14, pady=(12, 6))
+        # 1. Minimalist top header: "> llmanon" + transient feedback
+        topbar = tk.Frame(root, bg=THEME["bg"])
+        topbar.pack(fill="x", padx=18, pady=(10, 4))
         tk.Label(
-            header,
-            text="INPUT",
+            topbar,
+            text=">",
             bg=THEME["bg"],
-            fg=THEME["muted"],
-            font=("Segoe UI", 8, "bold"),
+            fg=THEME["green_fg"],
+            font=(self.mono, 11, "bold"),
         ).pack(side="left")
         tk.Label(
-            header,
-            text="Click red/yellow = exclude/restore  •  Click blue = undo manual  •  Select + Manual",
+            topbar,
+            text="llmanon",
             bg=THEME["bg"],
-            fg=THEME["muted"],
-            font=("Segoe UI", 8),
-        ).pack(side="left", padx=(10, 0))
+            fg=THEME["text"],
+            font=(self.mono, 11, "bold"),
+        ).pack(side="left", padx=(6, 12))
 
-        self.excl_badge_var = tk.StringVar(value="Exclusions: 0")
-        self.excl_badge = tk.Label(
-            header,
-            textvariable=self.excl_badge_var,
-            bg=THEME["panel"],
-            fg=THEME["muted"],
-            font=("Segoe UI", 8),
+        self.feedback_var = tk.StringVar(value="")
+        tk.Label(
+            topbar,
+            textvariable=self.feedback_var,
+            bg=THEME["bg"],
+            fg=THEME["green_fg"],
+            font=(self.mono, 9),
+        ).pack(side="left")
+
+        # 2. INPUT section (fused top tab + matte-black terminal + symmetric corner docks)
+        input_section = tk.Frame(root, bg=THEME["bg"])
+        input_section.pack(fill="both", expand=True, padx=18, pady=(2, 0))
+
+        input_tab_row = tk.Frame(input_section, bg=THEME["bg"])
+        input_tab_row.pack(fill="x")
+        self.input_tab = TerminalTab(input_tab_row, "INPUT", self.mono)
+        self.input_tab.pack(side="left")
+
+        self.file_badge_var = tk.StringVar(value="")
+        self.file_badge = tk.Label(
+            input_tab_row,
+            textvariable=self.file_badge_var,
+            bg=THEME["bg"],
+            fg=THEME["manual_fg"],
+            font=(self.mono, 8),
             padx=8,
-            pady=2,
-            cursor="hand2",
         )
-        self.excl_badge.pack(side="right")
-        self.excl_badge.bind("<Button-1>", lambda _e: self.open_exclusions_window())
+        self.file_badge.pack(side="left", padx=(6, 0), pady=(2, 0))
 
         self.input_panel = DarkTextPanel(
-            root,
-            height=15,
+            input_section,
+            height=13,
             readonly=False,
             on_scroll=lambda first, _last: self._on_panel_scroll("input", first),
+            on_focus_change=self.input_tab.set_focused,
+            mono=self.mono,
         )
-        self.input_panel.pack(fill="both", expand=True, padx=14)
+        self.input_panel.pack(fill="both", expand=True)
         self.input_panel.text.bind("<ButtonPress-1>", self._on_input_press, add="+")
         self.input_panel.text.bind("<ButtonRelease-1>", self._on_input_release, add="+")
+        self.input_panel.text.bind("<KeyRelease>", lambda _e: self._update_char_count(), add="+")
+        self.input_panel.text.bind("<Control-Return>", self._on_ctrl_enter, add="+")
+        self.input_panel.text.bind("<Control-Shift-Return>", self._on_ctrl_shift_enter, add="+")
 
-        bar = tk.Frame(root, bg=THEME["bg"])
-        bar.pack(fill="x", padx=14, pady=10)
+        # Top-right inside INPUT: Exclusions: N
+        self.excl_badge_var = tk.StringVar(value="Exclusions: 0")
+        self.excl_badge = RoundedButton(
+            self.input_panel,
+            "Exclusions: 0",
+            self.open_exclusions_window,
+            variant="in_terminal_muted",
+            height=24,
+            font_size=8,
+            bg_parent=THEME["panel"],
+            mono=self.mono,
+        )
+        self.excl_badge.place(relx=1.0, rely=0.0, anchor="ne", x=-18, y=7)
 
-        RoundedButton(bar, "Manual", self.do_manual_anon).pack(side="left", padx=(0, 8))
+        # Bottom-right inside INPUT: N chars + Import file
+        input_br = tk.Frame(
+            self.input_panel,
+            bg=THEME["dock_bg"],
+            highlightthickness=1,
+            highlightbackground=THEME["border"],
+        )
+        input_br.place(relx=1.0, rely=1.0, anchor="se", x=-18, y=-8)
 
-        self.sync_btn = RoundedButton(bar, "Scroll", self.toggle_sync_scroll)
+        self.char_count_var = tk.StringVar(value="0 chars")
+        tk.Label(
+            input_br,
+            textvariable=self.char_count_var,
+            bg=THEME["dock_bg"],
+            fg=THEME["muted"],
+            font=(self.mono, 8),
+            padx=8,
+        ).pack(side="left")
+
+        self.import_btn = RoundedButton(
+            input_br,
+            "Import file",
+            self.import_file,
+            variant="in_terminal",
+            height=24,
+            font_size=8,
+            bg_parent=THEME["dock_bg"],
+            mono=self.mono,
+        )
+        self.import_btn.pack(side="left", padx=(0, 3), pady=2)
+
+        # 3. OUTPUT section (fused OUTPUT tab on left + 6 right-aligned controls on same row)
+        output_section = tk.Frame(root, bg=THEME["bg"])
+        output_section.pack(fill="both", expand=True, padx=18, pady=(10, 0))
+
+        output_row = tk.Frame(output_section, bg=THEME["bg"])
+        output_row.pack(fill="x")
+
+        self.output_tab = TerminalTab(output_row, "OUTPUT", self.mono)
+        self.output_tab.pack(side="left", anchor="s")
+
+        controls = tk.Frame(output_row, bg=THEME["bg"])
+        controls.pack(side="right", pady=(0, 4))
+
+        RoundedButton(
+            controls,
+            "Manual",
+            self.do_manual_anon,
+            height=28,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 6))
+
+        self.sync_btn = RoundedButton(
+            controls,
+            "Scroll",
+            self.toggle_sync_scroll,
+            height=28,
+            font_size=8,
+            mono=self.mono,
+            toggle=True,
+        )
         self.sync_btn.set_active_toggle(self.sync_scroll)
-        self.sync_btn.pack(side="left", padx=(0, 8))
+        self.sync_btn.pack(side="left", padx=(0, 6))
 
-        self.diff_btn = RoundedButton(bar, "Diff", self.toggle_diff)
+        self.diff_btn = RoundedButton(
+            controls,
+            "Diff",
+            self.toggle_diff,
+            height=28,
+            font_size=8,
+            mono=self.mono,
+            toggle=True,
+        )
         self.diff_btn.set_active_toggle(self.show_diff)
-        self.diff_btn.pack(side="left")
+        self.diff_btn.pack(side="left", padx=(0, 6))
 
-        RoundedButton(bar, "Anonymize  →", self.do_anon, primary=True).pack(side="right")
-        RoundedButton(bar, "←  Deanonymize", self.do_deanon).pack(side="right", padx=(0, 8))
-        RoundedButton(bar, "Reset RAM", self.reset_map, danger=True).pack(side="right", padx=(0, 8))
+        RoundedButton(
+            controls,
+            "Reset RAM",
+            self.reset_map,
+            danger=True,
+            height=28,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 6))
 
-        self.status_var = tk.StringVar(value="0 variables in memory")
-        tk.Label(
-            bar,
-            textvariable=self.status_var,
-            bg=THEME["bg"],
-            fg=THEME["muted"],
-            font=("Segoe UI", 9),
-        ).pack(side="right", padx=(0, 14))
+        RoundedButton(
+            controls,
+            "← Deanonymize",
+            self.do_deanon,
+            height=28,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 6))
 
-        out_header = tk.Frame(root, bg=THEME["bg"])
-        out_header.pack(fill="x", padx=14, pady=(0, 6))
-        tk.Label(
-            out_header,
-            text="OUTPUT",
-            bg=THEME["bg"],
-            fg=THEME["muted"],
-            font=("Segoe UI", 8, "bold"),
+        RoundedButton(
+            controls,
+            "Anonymize →",
+            self.do_anon,
+            primary=True,
+            height=28,
+            font_size=8,
+            mono=self.mono,
         ).pack(side="left")
 
         self.output_panel = DarkTextPanel(
-            root,
-            height=15,
+            output_section,
+            height=13,
             readonly=True,
             on_scroll=lambda first, _last: self._on_panel_scroll("output", first),
+            on_focus_change=self.output_tab.set_focused,
+            mono=self.mono,
         )
-        self.output_panel.pack(fill="both", expand=True, padx=14, pady=(0, 14))
+        self.output_panel.pack(fill="both", expand=True)
+
+        # Top-right inside OUTPUT: N variables in memory (click opens downward breakdown popover)
+        self.status_var = tk.StringVar(value="0 variables in memory")
+        self.status_btn = RoundedButton(
+            self.output_panel,
+            "0 variables in memory",
+            self.open_vars_popover,
+            variant="in_terminal_muted",
+            height=24,
+            font_size=8,
+            bg_parent=THEME["panel"],
+            mono=self.mono,
+        )
+        self.status_btn.place(relx=1.0, rely=0.0, anchor="ne", x=-18, y=7)
+
+        # Bottom-right inside OUTPUT: Download output + Copy output
+        output_br = tk.Frame(
+            self.output_panel,
+            bg=THEME["dock_bg"],
+            highlightthickness=1,
+            highlightbackground=THEME["border"],
+        )
+        output_br.place(relx=1.0, rely=1.0, anchor="se", x=-18, y=-8)
+
+        self.download_btn = RoundedButton(
+            output_br,
+            "Download output",
+            self.download_output,
+            variant="in_terminal",
+            height=24,
+            font_size=8,
+            bg_parent=THEME["dock_bg"],
+            mono=self.mono,
+        )
+        self.download_btn.pack(side="left", padx=(3, 4), pady=2)
 
         self.copy_btn = RoundedButton(
-            self.output_panel,
+            output_br,
             "Copy output",
             self.copy_output,
-            bg_parent=THEME["panel"],
+            variant="in_terminal",
+            height=24,
+            font_size=8,
+            bg_parent=THEME["dock_bg"],
+            mono=self.mono,
         )
-        self.copy_btn.place(relx=1.0, rely=1.0, anchor="se", x=-20, y=-12)
+        self.copy_btn.pack(side="left", padx=(0, 3), pady=2)
+
+        # 4. Centered 4-pill footer: Local Only (green) · Disclaimer (red) · User Guide (blue) · Offline bundle (yellow)
+        footer_wrap = tk.Frame(root, bg=THEME["bg"])
+        footer_wrap.pack(fill="x", padx=18, pady=(8, 10))
+
+        footer = tk.Frame(footer_wrap, bg=THEME["bg"])
+        footer.pack(anchor="center")
+
+        RoundedButton(
+            footer,
+            "Local Only  i",
+            lambda: self.open_info_popup("local"),
+            variant="green",
+            height=26,
+            font_size=8,
+            mono=self.mono,
+            dot_color=THEME["accent_border"],
+        ).pack(side="left", padx=(0, 8))
+
+        RoundedButton(
+            footer,
+            "Disclaimer  !",
+            lambda: self.open_info_popup("disclaimer"),
+            variant="danger",
+            height=26,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 8))
+
+        RoundedButton(
+            footer,
+            "User Guide  ?",
+            lambda: self.open_info_popup("guide"),
+            variant="blue",
+            height=26,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left", padx=(0, 8))
+
+        RoundedButton(
+            footer,
+            "Offline bundle",
+            lambda: self.open_info_popup("offline"),
+            variant="yellow",
+            height=26,
+            font_size=8,
+            mono=self.mono,
+        ).pack(side="left")
+
+    def _on_ctrl_enter(self, _event) -> str:
+        self.do_anon()
+        return "break"
+
+    def _on_ctrl_shift_enter(self, _event) -> str:
+        self.do_deanon()
+        return "break"
+
+    def _show_feedback(self, message: str) -> None:
+        if not hasattr(self, "feedback_var"):
+            return
+        if self._feedback_after is not None:
+            try:
+                self.root.after_cancel(self._feedback_after)
+            except Exception:
+                pass
+            self._feedback_after = None
+        self.feedback_var.set(message)
+        if message and hasattr(self.root, "after"):
+            self._feedback_after = self.root.after(2400, lambda: self.feedback_var.set(""))
+
+    def _update_char_count(self) -> None:
+        if not hasattr(self, "char_count_var"):
+            return
+        raw = self.input_panel.get_text()
+        if raw.endswith("\n"):
+            raw = raw[:-1]
+        n = len(raw)
+        unit = "char" if n == 1 else "chars"
+        self.char_count_var.set(f"{n} {unit}")
 
     def _refresh_excl_badge(self) -> None:
         n = len(self.session_allowlist)
-        self.excl_badge_var.set(f"Exclusions: {n}")
-        self.excl_badge.configure(fg=THEME["excluded_fg"] if n else THEME["muted"])
+        label = f"Exclusions: {n}"
+        self.excl_badge_var.set(label)
+        if isinstance(self.excl_badge, RoundedButton):
+            self.excl_badge.set_variant("yellow" if n else "in_terminal_muted")
+            self.excl_badge.set_text(label)
+        else:
+            self.excl_badge.configure(fg=THEME["excluded_fg"] if n else THEME["muted"])
+
+    def get_token_breakdown(self) -> list[tuple[str, int]]:
+        counts: dict[str, int] = {}
+        for tok in self.to_orig.keys():
+            m = re.match(r"^@@([A-Z0-9_]+)_\d+@@$", tok)
+            label = m.group(1) if m else "OTHER"
+            counts[label] = counts.get(label, 0) + 1
+        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+
+    def import_file(self) -> None:
+        from tkinter import filedialog
+
+        path_str = filedialog.askopenfilename(
+            parent=self.root,
+            title="Import local file into RAM (zero upload)",
+            filetypes=[
+                (
+                    "Text & config files",
+                    "*.log *.yaml *.yml *.env *.json *.txt *.cfg *.conf *.ini *.toml *.xml *.csv *.md *.py *.sh *.ps1 *.tf *.hcl *.sql",
+                ),
+                ("All files", "*.*"),
+            ],
+        )
+        if not path_str:
+            return
+        file_path = Path(path_str)
+        try:
+            if file_path.stat().st_size > MAX_IMPORT_BYTES:
+                self._show_feedback("File too large (max 5 MB in RAM)")
+                return
+            content = file_path.read_text(encoding="utf-8", errors="replace")
+        except Exception as exc:
+            self._show_feedback(f"Read error: {exc}")
+            return
+
+        self.imported_filename = file_path.name
+        if hasattr(self, "file_badge_var"):
+            self.file_badge_var.set(file_path.name)
+        self.input_panel.set_text(content)
+        self.input_panel.clear_highlights()
+        self._update_char_count()
+        self._show_feedback(f"Loaded in RAM: {file_path.name}")
+
+    def download_output(self) -> None:
+        from tkinter import filedialog
+
+        out = self.output_panel.get_text().rstrip("\n")
+        if not out:
+            self._show_feedback("No output to save")
+            return
+
+        suffix = "restored" if self.last_mode == "deanon" else "anonymized"
+        if self.imported_filename:
+            p = Path(self.imported_filename)
+            default_name = f"{p.stem}.{suffix}{p.suffix or '.txt'}"
+        else:
+            default_name = f"llmanon-{suffix}.txt"
+
+        dest = filedialog.asksaveasfilename(
+            parent=self.root,
+            title="Save output locally",
+            initialfile=default_name,
+            defaultextension=".txt",
+            filetypes=[("Text & config files", "*.txt *.log *.yaml *.yml *.json *.env"), ("All files", "*.*")],
+        )
+        if not dest:
+            return
+        try:
+            Path(dest).write_text(out, encoding="utf-8")
+            self._show_feedback(f"Saved {Path(dest).name}")
+        except Exception as exc:
+            self._show_feedback(f"Save error: {exc}")
+
+    def open_vars_popover(self) -> None:
+        if self._vars_win and self._vars_win.winfo_exists():
+            self._vars_win.destroy()
+            self._vars_win = None
+            return
+
+        win = tk.Toplevel(self.root)
+        self._vars_win = win
+        win.title("Variables in memory (RAM)")
+        win.configure(bg=THEME["surface"])
+        win.transient(self.root)
+        apply_windows_dark_titlebar(win)
+
+        # Position cleanly downward below the status button inside OUTPUT
+        try:
+            self.root.update_idletasks()
+            bx = self.status_btn.winfo_rootx() + self.status_btn.winfo_width()
+            by = self.status_btn.winfo_rooty() + self.status_btn.winfo_height() + 6
+            pop_w, pop_h = 380, 260
+            win.geometry(f"{pop_w}x{pop_h}+{max(20, bx - pop_w)}+{by}")
+        except Exception:
+            win.geometry("380x260")
+
+        card = tk.Frame(
+            win,
+            bg=THEME["surface"],
+            highlightthickness=1,
+            highlightbackground=THEME["border_hover"],
+        )
+        card.pack(fill="both", expand=True, padx=1, pady=1)
+
+        tk.Label(
+            card,
+            text="Detected tokens in RAM",
+            bg=THEME["surface"],
+            fg=THEME["text"],
+            font=(self.mono, 9, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(10, 6))
+
+        breakdown = self.get_token_breakdown()
+        summary = (
+            "  ·  ".join(f"{cnt} {lbl}" for lbl, cnt in breakdown)
+            if breakdown
+            else "No variables in memory yet."
+        )
+        tk.Label(
+            card,
+            text=summary,
+            bg=THEME["panel"],
+            fg=THEME["green_fg"] if breakdown else THEME["muted"],
+            font=(self.mono, 9),
+            anchor="w",
+            justify="left",
+            wraplength=340,
+            padx=10,
+            pady=8,
+        ).pack(fill="x", padx=12, pady=(0, 8))
+
+        listbox = tk.Listbox(
+            card,
+            bg=THEME["panel"],
+            fg=THEME["text"],
+            selectbackground=THEME["selection"],
+            relief="flat",
+            highlightthickness=1,
+            highlightbackground=THEME["border"],
+            font=(self.mono, 9),
+        )
+        listbox.pack(fill="both", expand=True, padx=12, pady=(0, 8))
+        for tok in sorted(self.to_orig.keys()):
+            val = self.to_orig[tok].replace("\n", " ")
+            if len(val) > 36:
+                val = val[:33] + "..."
+            listbox.insert(tk.END, f"{tok}  ←  {val}")
+
+        btn_row = tk.Frame(card, bg=THEME["surface"])
+        btn_row.pack(fill="x", padx=12, pady=(0, 10))
+        RoundedButton(
+            btn_row,
+            "Close",
+            win.destroy,
+            variant="default",
+            height=26,
+            font_size=8,
+            bg_parent=THEME["surface"],
+            mono=self.mono,
+        ).pack(side="right")
+
+        win.bind("<Escape>", lambda _e: win.destroy())
+
+    def open_info_popup(self, key: str) -> None:
+        if self._info_win and self._info_win.winfo_exists():
+            same = self._info_key == key
+            self._info_win.destroy()
+            self._info_win = None
+            self._info_key = None
+            if same:
+                return
+
+        specs = {
+            "local": (
+                "Local Only — RAM-Only Architecture",
+                THEME["green_fg"],
+                (
+                    "• 100% RAM-only: anonymization, deanonymization, and file reads run strictly in volatile memory.\n\n"
+                    "• Zero network: no outbound requests, no telemetry, nothing uploaded or shared.\n\n"
+                    "• Zero disk persistence: nothing is saved automatically. Clicking Reset RAM or closing the window wipes all mappings immediately."
+                ),
+            ),
+            "disclaimer": (
+                "Disclaimer — Use With Caution",
+                THEME["danger_fg"],
+                (
+                    "• Best-effort detection: automated rules cannot guarantee 100% coverage; uncommon, custom, or obfuscated secret formats may slip through.\n\n"
+                    "• Always review OUTPUT manually before copying or sharing it with any LLM or third party.\n\n"
+                    "• Select any missed sensitive text in INPUT and click Manual (@@MASKED_N@@).\n\n"
+                    "• Provided 'as is' with zero liability for any accidental data disclosure."
+                ),
+            ),
+            "guide": (
+                "User Guide — How to Use llmanon",
+                THEME["blue_fg"],
+                (
+                    "• Paste text or click Import file in INPUT, then click Anonymize → (Ctrl+Enter) or ← Deanonymize (Ctrl+Shift+Enter).\n\n"
+                    "• Click a red / yellow highlight in INPUT to exclude or restore a value for this session.\n\n"
+                    "• Select text in INPUT + click Manual to mask it as @@MASKED_N@@; click a blue highlight to undo.\n\n"
+                    "• Tokens are 100% compatible with llmanon.github.io (@@TYPE_N@@ · @@MASKED_N@@)."
+                ),
+            ),
+            "offline": (
+                "Offline Bundle — Local Distribution",
+                THEME["yellow_fg"],
+                (
+                    "• You are running the standalone offline Python / Tkinter edition (zero external dependencies).\n\n"
+                    "• Official releases also include llmanon-local.html (single-file zero-Python browser edition) and SHA256SUMS for integrity verification.\n\n"
+                    f"• Releases URL: {RELEASES_URL}"
+                ),
+            ),
+        }
+        title, accent_fg, body = specs[key]
+
+        win = tk.Toplevel(self.root)
+        self._info_win = win
+        self._info_key = key
+        win.title(title)
+        win.configure(bg=THEME["surface"])
+        win.transient(self.root)
+        win.geometry("460x280")
+        apply_windows_dark_titlebar(win)
+
+        card = tk.Frame(
+            win,
+            bg=THEME["surface"],
+            highlightthickness=1,
+            highlightbackground=THEME["border_hover"],
+        )
+        card.pack(fill="both", expand=True, padx=1, pady=1)
+
+        tk.Label(
+            card,
+            text=title,
+            bg=THEME["surface"],
+            fg=accent_fg,
+            font=(self.mono, 10, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=14, pady=(12, 8))
+
+        tk.Label(
+            card,
+            text=body,
+            bg=THEME["surface"],
+            fg=THEME["text"],
+            font=("Segoe UI", 9),
+            anchor="nw",
+            justify="left",
+            wraplength=425,
+        ).pack(fill="both", expand=True, padx=14, pady=(0, 10))
+
+        btn_row = tk.Frame(card, bg=THEME["surface"])
+        btn_row.pack(fill="x", padx=14, pady=(0, 12))
+
+        if key == "offline":
+            RoundedButton(
+                btn_row,
+                "Open Releases",
+                lambda: webbrowser.open(RELEASES_URL),
+                variant="yellow",
+                height=26,
+                font_size=8,
+                bg_parent=THEME["surface"],
+                mono=self.mono,
+            ).pack(side="left")
+
+        RoundedButton(
+            btn_row,
+            "Close",
+            win.destroy,
+            variant="default",
+            height=26,
+            font_size=8,
+            bg_parent=THEME["surface"],
+            mono=self.mono,
+        ).pack(side="right")
+
+        win.bind("<Escape>", lambda _e: win.destroy())
 
     def do_manual_anon(self) -> None:
         sel = self.input_panel.get_selection_indices()
         if not sel:
+            self._show_feedback("Select a text span in INPUT first")
             return
         _start, _end, content = sel
         val = content.strip()
@@ -796,6 +1505,7 @@ class AnonymizerApp:
         self._refresh_excl_badge()
         self._refresh_excl_window()
         self.do_anon()
+        self._show_feedback(f"Manually masked: {tok}")
 
     def _on_input_press(self, event) -> None:
         self._press_idx = self.input_panel.text.index(f"@{event.x},{event.y}")
@@ -903,16 +1613,19 @@ class AnonymizerApp:
         self._excl_win = win
         win.title("Session exclusions (RAM)")
         win.geometry("420x320")
-        win.configure(bg=THEME["bg"])
+        win.configure(bg=THEME["surface"])
+        win.transient(self.root)
         apply_windows_dark_titlebar(win)
 
         listbox = tk.Listbox(
             win,
             bg=THEME["panel"],
-            fg=THEME["text"],
+            fg=THEME["excluded_fg"],
             selectbackground=THEME["selection"],
             relief="flat",
-            font=("Consolas", 10),
+            highlightthickness=1,
+            highlightbackground=THEME["border"],
+            font=(self.mono, 10),
         )
         listbox.pack(fill="both", expand=True, padx=12, pady=12)
         win._listbox = listbox
@@ -925,10 +1638,27 @@ class AnonymizerApp:
             self._refresh_excl_window()
             self.do_anon()
 
-        btn_row = tk.Frame(win, bg=THEME["bg"])
+        btn_row = tk.Frame(win, bg=THEME["surface"])
         btn_row.pack(fill="x", padx=12, pady=(0, 12))
-        RoundedButton(btn_row, "Restore selected", _remove_selected).pack(side="left")
-        RoundedButton(btn_row, "Close", win.destroy).pack(side="right")
+        RoundedButton(
+            btn_row,
+            "Restore selected",
+            _remove_selected,
+            height=26,
+            font_size=8,
+            bg_parent=THEME["surface"],
+            mono=self.mono,
+        ).pack(side="left")
+        RoundedButton(
+            btn_row,
+            "Close",
+            win.destroy,
+            height=26,
+            font_size=8,
+            bg_parent=THEME["surface"],
+            mono=self.mono,
+        ).pack(side="right")
+        win.bind("<Escape>", lambda _e: win.destroy())
         self._refresh_excl_window()
 
     def _refresh_excl_window(self) -> None:
@@ -991,7 +1721,12 @@ class AnonymizerApp:
     def _update_status(self, _note: str | None = None) -> None:
         n = len(self.to_orig)
         label = "variable" if n == 1 else "variables"
-        self.status_var.set(f"{n} {label} in memory")
+        text = f"{n} {label} in memory"
+        self.status_var.set(text)
+        btn = getattr(self, "status_btn", None)
+        if btn is not None:
+            btn.set_variant("green" if n else "in_terminal_muted")
+            btn.set_text(text)
 
     def _get_token(
         self,
@@ -1205,6 +1940,7 @@ class AnonymizerApp:
                 text = text.replace(placeholder, tok)
 
             out_text = text.rstrip("\n")
+            self.last_mode = "anon"
             self.output_panel.set_text(out_text)
             self._last_input_hl = list(dict.fromkeys(used_origs))
             self._last_input_tag = "diff_red"
@@ -1212,6 +1948,7 @@ class AnonymizerApp:
             self._last_output_tag = "diff_green"
             self._apply_highlights()
             self._update_status()
+            self._update_char_count()
 
             def _restore_scroll() -> None:
                 self._syncing = True
@@ -1268,6 +2005,7 @@ class AnonymizerApp:
             text = combined.sub(_repl, text)
 
         out_text = text.rstrip("\n")
+        self.last_mode = "deanon"
         self.output_panel.set_text(out_text)
         self._last_input_hl = list(dict.fromkeys(matched_tokens))
         self._last_input_tag = "diff_red"
@@ -1276,11 +2014,32 @@ class AnonymizerApp:
         self._apply_highlights()
         self._update_status()
 
+    def _reset_copy_btn(self) -> None:
+        if getattr(self, "_copy_after", None) is not None:
+            try:
+                self.root.after_cancel(self._copy_after)
+            except Exception:
+                pass
+            self._copy_after = None
+        btn = getattr(self, "copy_btn", None)
+        if btn is not None:
+            btn.set_variant("in_terminal")
+            btn.set_text("Copy output")
+
     def copy_output(self) -> None:
         out = self.output_panel.get_text().rstrip("\n")
-        if out:
-            self.root.clipboard_clear()
-            self.root.clipboard_append(out)
+        if not out:
+            self._show_feedback("No output to copy")
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(out)
+        self._reset_copy_btn()
+        btn = getattr(self, "copy_btn", None)
+        if btn is not None:
+            btn.set_variant("green")
+            btn.set_text("Copied!")
+            if hasattr(self.root, "after"):
+                self._copy_after = self.root.after(1500, self._reset_copy_btn)
 
     def reset_map(self) -> None:
         self.to_token.clear()
@@ -1289,13 +2048,23 @@ class AnonymizerApp:
         self.manual_tokens.clear()
         self.counters.clear()
         self.session_allowlist.clear()
+        self.last_mode = None
+        self.imported_filename = None
+        if hasattr(self, "file_badge_var"):
+            self.file_badge_var.set("")
         self._refresh_excl_badge()
         self._refresh_excl_window()
+        if getattr(self, "_vars_win", None) and self._vars_win.winfo_exists():
+            self._vars_win.destroy()
+            self._vars_win = None
+        self._reset_copy_btn()
         self._last_input_hl.clear()
         self._last_output_hl.clear()
         self.input_panel.clear_highlights()
         self.output_panel.clear_highlights()
         self._update_status()
+        self._update_char_count()
+        self._show_feedback("RAM cleared")
 
 
 if __name__ == "__main__":
