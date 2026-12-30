@@ -392,6 +392,14 @@ body {
   transition: border-color 0.14s ease;
 }
 
+.output-shell {
+  overflow: visible;
+}
+
+.output-view {
+  border-radius: inherit;
+}
+
 .editor-shell:focus-within,
 .output-shell:focus-within {
   border-color: var(--border-focus);
@@ -488,9 +496,10 @@ body {
   scrollbar-color: var(--scroll-thumb) var(--terminal-alt);
 }
 
-/* Reserve top clearance inside INPUT so Exclusions: N never overlaps line 1 */
+/* Reserve top clearance inside both INPUT (Exclusions) and OUTPUT (Variables in memory) */
 .editor-backdrop,
-.editor-textarea {
+.editor-textarea,
+.output-view {
   padding-top: 40px;
 }
 
@@ -748,6 +757,12 @@ mark.hl-manual {
   transform: translateY(4px);
 }
 
+.popover-down .info-popover {
+  top: calc(100% + 8px);
+  bottom: auto;
+  transform: translateY(-4px);
+}
+
 .popover-align-right .info-popover {
   left: auto;
   right: 0;
@@ -766,6 +781,15 @@ mark.hl-manual {
   left: 0;
   right: 0;
   height: 12px;
+}
+
+.popover-down .info-popover::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 10px;
 }
 
 .popover-wrap.is-open .info-popover {
