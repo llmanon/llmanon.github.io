@@ -136,3 +136,15 @@ Log of architectural decisions maintained across validated milestones.
   - Replace the shield favicon with a minimalist matte-black `>` prompt icon at `web/assets/favicon.svg` (inlined as a data URI into `llmanon-local.html`).
   - Keep a minimalist 1-line header (`> llmanon` on the left; `Offline bundle` + `Exclusions: N` on the right), a unified 1-line pill control bar (`Manual`, `Scroll`, `Diff`, memory counter popover, `Reset RAM`, `← Deanonymize`, `Anonymize →`), aligned `Download output` / `Copy output` on the `OUTPUT` header, and move `Local Only · No Data Upload`, `User Guide`, and `Disclaimer` into a 1-line bottom footer bar with upward-opening popovers (`bottom: calc(100% + 10px)`).
 - **Consequences**: Clean, cohesive console interface with zero clipped popovers and full parity with `llmanon-local.html`.
+
+---
+
+## ADR-012 — Inverted Double-Terminal Contrast (Anthracite Canvas / Matte-Black Terminals)
+- **Date**: 2026-12-30
+- **Status**: Accepted
+- **Context**: A deep anthracite page background makes the matte-black `INPUT` and `OUTPUT` terminal panes visually distinct while merging all controls into the `OUTPUT` tab row maximizes vertical space for logs and prompts.
+- **Decision**:
+  - Set page canvas (`body`) to deep anthracite (`#1b1f26`) and `INPUT` / `OUTPUT` terminal panes to deep matte black (`#090b0e`) with `#2f3642` borders and fused folder-style `INPUT` / `OUTPUT` top tabs.
+  - Merge the action bar onto the `OUTPUT` tab row (1 single line on desktop: `OUTPUT` + `Manual` · `Scroll` · `Diff` on the left; memory counter popover · `Reset RAM` · `← Deanonymize` · `Anonymize →` · `Download output` · `Copy output` on the right).
+  - Use high-contrast active states on `Scroll` and `Diff` (bright cyan border `#38bdf8`, tinted background, and glowing status dot) while keeping `Anonymize →` emerald green and `Reset RAM` sober red.
+- **Consequences**: Sharper visual separation between workspace and chrome, more vertical editing space, and unmistakable toggle states.
