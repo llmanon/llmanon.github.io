@@ -193,3 +193,15 @@ Log of architectural decisions maintained across validated milestones.
   - Group all 6 action pills on the right side of the `OUTPUT` tab row in order: `Manual`, `Scroll`, `Diff`, `Reset RAM`, `← Deanonymize`, `Anonymize →`.
   - Move `N variables in memory` inside `OUTPUT` top-right (`.terminal-corner-top-right`) with matching `40px` top clearance on `.output-view` and a downward-opening right-aligned token breakdown popover (`.popover-down`, `top: calc(100% + 8px)`).
 - **Consequences**: Clean left/right balance on the `OUTPUT` row, mirrored corner docks across both terminals, and unclipped downward popover rendering.
+
+---
+
+## ADR-017 — Isolated, Reversible DevOps Pipeline Canvas Background
+- **Date**: 2026-12-30
+- **Status**: Accepted (reversible UI experiment)
+- **Context**: Testing a subtle ambient DevOps pipeline background (dark rails, micro-nodes, slow steel-cyan pulses, damped mouse halo) behind the matte-black terminals without degrading readability, CPU usage, or RAM-only/CSP guarantees.
+- **Decision**:
+  - Mount `<canvas id="bg-pipeline" aria-hidden="true">` fixed at `z-index: 0` behind `.app-shell` (`z-index: 1`) with `pointer-events: none`.
+  - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`.
+  - Automatically pause on `document.hidden` (`visibilitychange`) and disable motion on `prefers-reduced-motion: reduce`, with zero storage/network APIs and zero inline styles.
+- **Consequences**: Zero impact on terminal legibility or functionality; can be disabled or reverted in seconds.

@@ -70,7 +70,23 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+.bg-pipeline {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body[data-bg-anim="off"] .bg-pipeline {
+  display: none;
+}
+
 .app-shell {
+  position: relative;
+  z-index: 1;
   min-height: 100dvh;
   height: 100dvh;
   max-width: 1440px;

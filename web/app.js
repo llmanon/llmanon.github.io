@@ -752,6 +752,395 @@
     outputView.textContent = "";
   });
 
+  // Isolated & reversible DevOps pipeline background animation
+  // Set ENABLE_BG_PIPELINE = false (or <body data-bg-anim="off">) to disable instantly.
+  const ENABLE_BG_PIPELINE = true;
+
+  function initBackgroundPipeline() {
+    if (!ENABLE_BG_PIPELINE || document.body.getAttribute("data-bg-anim") === "off") {
+      return;
+    }
+    const canvas = document.getElementById("bg-pipeline");
+    if (!canvas || typeof canvas.getContext !== "function") {
+      return;
+    }
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      return;
+    }
+
+    const reducedMotionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+    let rafId = null;
+    let lastTime = 0;
+    let resizeTimer = null;
+    let tracks = [];
+    let nodes = [];
+    let pulses = [];
+
+    const pointer = {
+      active: false,
+      targetX: -9999,
+      targetY: -9999,
+      x: -9999,
+      y: -9999,
+      alpha: 0,
+    };
+
+    // Deterministic lightweight PRNG so rails look balanced without random jitter on reload
+    function createRng(seed) {
+      let s = seed >>> 0;
+      return function () {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    }
+
+    function buildGeometry() {
+      const rand = createRng(42071);
+      tracks = [];
+      nodes = [];
+      pulses = [];
+
+      const rowCount = Math.max(7, Math.min(14, Math.round(height / 76)));
+      const verticalStep = height / (rowCount + 1);
+
+      for (let i = 0; i < rowCount; i += 1) {
+        const baseY = Math.round(verticalStep * (i + 1) + (rand() - 0.5) * 14);
+        const jogCount = rand() > 0.35 ? 2 : 1;
+        const pts = [{ x: -24, y: baseY }];
+        let curY = baseY;
+
+        for (let j = 0; j < jogCount; j += 1) {
+          const segRatio = (j + 1) / (jogCount + 1);
+          const bendX = Math.round(width * segRatio + (rand() - 0.5) * width * 0.14);
+          const dy = (rand() > 0.5 ? 1 : -1) * (16 + Math.round(rand() * 24));
+          const jogW = Math.abs(dy);
+          pts.push({ x: bendX - jogW * 0.5, y: curY });
+          curY = Math.max(18, Math.min(height - 18, curY + dy));
+          pts.push({ x: bendX + jogW * 0.5, y: curY });
+        }
+        pts.push({ x: width + 24, y: curY });
+
+        // Precompute cumulative segment lengths for smooth constant-speed pulses
+        const cumLen = [0];
+        let totalLen = 0;
+        for (let p = 1; p < pts.length; p += 1) {
+          const dx = pts[p].x - pts[p - 1].x;
+          const dy = pts[p].y - pts[p - 1].y;
+          totalLen += Math.hypot(dx, dy);
+          cumLen.push(totalLen);
+        }
+
+        const track = { pts, cumLen, totalLen };
+        tracks.push(track);
+
+        // Place subtle micro-nodes along bends and rail midpoints
+        for (let p = 1; p < pts.length - 1; p += 1) {
+          nodes.push({
+            x: pts[p].x,
+            y: pts[p].y,
+            r: p % 2 === 1 ? 2.6 : 1.9,
+            hollow: p % 2 === 1,
+          });
+        }
+        const midX = Math.round(width * (0.12 + rand() * 0.76));
+        const midY = pts[0].y;
+        if (Math.abs(midX - pts[1].x) > 40) {
+          nodes.push({ x: midX, y: midY, r: 2.0, hollow: false });
+        }
+
+        // 1 to 2 slow pulses per track
+        const pulseCount = i % 3 === 0 ? 2 : 1;
+        for (let k = 0; k < pulseCount; k += 1) {
+          pulses.push({
+            trackIndex: i,
+            dist: rand() * totalLen,
+            speed: 24 + rand() * 26,
+            tail: 52 + rand() * 34,
+            dir: i % 2 === 0 ? 1 : -1,
+          });
+        }
+      }
+    }
+
+    function sampleTrack(track, dist) {
+      const clamped = Math.max(0, Math.min(track.totalLen, dist));
+      const pts = track.pts;
+      const cum = track.cumLen;
+      for (let i = 1; i < cum.length; i += 1) {
+        if (clamped <= cum[i] || i === cum.length - 1) {
+          const segLen = Math.max(0.0001, cum[i] - cum[i - 1]);
+          const t = (clamped - cum[i - 1]) / segLen;
+          return {
+            x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+            y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t,
+          };
+        }
+      }
+      return pts[pts.length - 1];
+    }
+
+    function resizeCanvas() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      buildGeometry();
+    }
+
+    function drawFrame(dt, animatePulses) {
+      ctx.clearRect(0, 0, width, height);
+
+      // Smooth damped pointer interpolation (lerp)
+      const targetAlpha = pointer.active ? 1 : 0;
+      pointer.alpha += (targetAlpha - pointer.alpha) * 0.06;
+      if (pointer.active) {
+        if (pointer.x < -1000) {
+          pointer.x = pointer.targetX;
+          pointer.y = pointer.targetY;
+        } else {
+          pointer.x += (pointer.targetX - pointer.x) * 0.07;
+          pointer.y += (pointer.targetY - pointer.y) * 0.07;
+        }
+      }
+
+      // Soft ambient steel-cyan halo near pointer
+      if (pointer.alpha > 0.01) {
+        const halo = ctx.createRadialGradient(
+          pointer.x,
+          pointer.y,
+          0,
+          pointer.x,
+          pointer.y,
+          190
+        );
+        halo.addColorStop(0, "rgba(78, 168, 212, " + (0.065 * pointer.alpha).toFixed(4) + ")");
+        halo.addColorStop(1, "rgba(78, 168, 212, 0)");
+        ctx.fillStyle = halo;
+        ctx.fillRect(pointer.x - 190, pointer.y - 190, 380, 380);
+      }
+
+      // Draw pipeline rails
+      ctx.lineWidth = 1;
+      for (let i = 0; i < tracks.length; i += 1) {
+        const pts = tracks[i].pts;
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let p = 1; p < pts.length; p += 1) {
+          ctx.lineTo(pts[p].x, pts[p].y);
+        }
+        ctx.strokeStyle = "rgba(108, 138, 168, 0.14)";
+        ctx.stroke();
+
+        // Gentle pointer-proximity rail awakening
+        if (pointer.alpha > 0.02) {
+          let minDy = Infinity;
+          for (let p = 0; p < pts.length; p += 1) {
+            const dy = Math.abs(pts[p].y - pointer.y);
+            if (dy < minDy) {
+              minDy = dy;
+            }
+          }
+          if (minDy < 140) {
+            const boost = (1 - minDy / 140) * pointer.alpha;
+            const grad = ctx.createRadialGradient(
+              pointer.x,
+              pointer.y,
+              0,
+              pointer.x,
+              pointer.y,
+              180
+            );
+            grad.addColorStop(0, "rgba(104, 188, 224, " + (0.34 * boost).toFixed(4) + ")");
+            grad.addColorStop(1, "rgba(104, 188, 224, 0)");
+            ctx.strokeStyle = grad;
+            ctx.stroke();
+          }
+        }
+      }
+
+      // Draw junction micro-nodes
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        let proximity = 0;
+        if (pointer.alpha > 0.02) {
+          const d = Math.hypot(n.x - pointer.x, n.y - pointer.y);
+          if (d < 170) {
+            proximity = (1 - d / 170) * pointer.alpha;
+          }
+        }
+        const alpha = 0.22 + proximity * 0.42;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        if (n.hollow) {
+          ctx.fillStyle = "#111317";
+          ctx.fill();
+          ctx.lineWidth = 1.1;
+          ctx.strokeStyle = "rgba(128, 178, 212, " + alpha.toFixed(3) + ")";
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "rgba(128, 178, 212, " + alpha.toFixed(3) + ")";
+          ctx.fill();
+        }
+      }
+
+      if (!animatePulses) {
+        return;
+      }
+
+      // Advance and draw slow steel-cyan micro-pulses along rails
+      for (let i = 0; i < pulses.length; i += 1) {
+        const pulse = pulses[i];
+        const track = tracks[pulse.trackIndex];
+        pulse.dist += pulse.speed * pulse.dir * dt;
+        if (pulse.dir > 0 && pulse.dist > track.totalLen + pulse.tail) {
+          pulse.dist = -pulse.tail * 0.5;
+        } else if (pulse.dir < 0 && pulse.dist < -pulse.tail) {
+          pulse.dist = track.totalLen + pulse.tail * 0.5;
+        }
+
+        const head = sampleTrack(track, pulse.dist);
+        const tailDist = pulse.dist - pulse.tail * pulse.dir;
+        const tail = sampleTrack(track, tailDist);
+
+        // Draw segmented pulse trail following bends
+        const steps = 6;
+        const grad = ctx.createLinearGradient(tail.x, tail.y, head.x, head.y);
+        grad.addColorStop(0, "rgba(88, 174, 214, 0)");
+        grad.addColorStop(0.75, "rgba(96, 184, 224, 0.34)");
+        grad.addColorStop(1, "rgba(176, 228, 248, 0.62)");
+
+        ctx.beginPath();
+        for (let s = 0; s <= steps; s += 1) {
+          const sampleD = tailDist + ((pulse.dist - tailDist) * s) / steps;
+          const pt = sampleTrack(track, sampleD);
+          if (s === 0) {
+            ctx.moveTo(pt.x, pt.y);
+          } else {
+            ctx.lineTo(pt.x, pt.y);
+          }
+        }
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = grad;
+        ctx.stroke();
+
+        // Crisp micro-spark at pulse head
+        if (pulse.dist >= 0 && pulse.dist <= track.totalLen) {
+          ctx.beginPath();
+          ctx.arc(head.x, head.y, 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(196, 236, 252, 0.72)";
+          ctx.fill();
+        }
+      }
+    }
+
+    function stopLoop() {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function shouldAnimate() {
+      if (document.hidden) {
+        return false;
+      }
+      if (document.body.getAttribute("data-bg-anim") === "off") {
+        return false;
+      }
+      if (reducedMotionQuery && reducedMotionQuery.matches) {
+        return false;
+      }
+      return true;
+    }
+
+    function tick(now) {
+      if (!shouldAnimate()) {
+        stopLoop();
+        return;
+      }
+      const dt = lastTime ? Math.min(0.05, (now - lastTime) / 1000) : 0.016;
+      lastTime = now;
+      drawFrame(dt, true);
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    function syncLoopState() {
+      if (document.body.getAttribute("data-bg-anim") === "off") {
+        stopLoop();
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
+      if (reducedMotionQuery && reducedMotionQuery.matches) {
+        stopLoop();
+        drawFrame(0, false);
+        return;
+      }
+      if (document.hidden) {
+        stopLoop();
+        return;
+      }
+      if (rafId === null) {
+        lastTime = 0;
+        rafId = window.requestAnimationFrame(tick);
+      }
+    }
+
+    window.addEventListener(
+      "pointermove",
+      (event) => {
+        pointer.active = true;
+        pointer.targetX = event.clientX;
+        pointer.targetY = event.clientY;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener(
+      "pointerleave",
+      () => {
+        pointer.active = false;
+      },
+      { passive: true }
+    );
+
+    window.addEventListener("resize", () => {
+      if (resizeTimer !== null) {
+        window.clearTimeout(resizeTimer);
+      }
+      resizeTimer = window.setTimeout(() => {
+        resizeCanvas();
+        if (reducedMotionQuery && reducedMotionQuery.matches) {
+          drawFrame(0, false);
+        }
+      }, 120);
+    });
+
+    document.addEventListener("visibilitychange", syncLoopState);
+
+    if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === "function") {
+      reducedMotionQuery.addEventListener("change", syncLoopState);
+    }
+
+    window.addEventListener("pagehide", () => {
+      stopLoop();
+      ctx.clearRect(0, 0, width, height);
+    });
+
+    resizeCanvas();
+    syncLoopState();
+  }
+
   // Clean initial state
   renderViews();
+  initBackgroundPipeline();
 })();
