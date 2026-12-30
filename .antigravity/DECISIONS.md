@@ -202,7 +202,7 @@ Log of architectural decisions maintained across validated milestones.
 - **Context**: Replacing abstract edge clusters with a uniform full-viewport orthogonal/45-degree circuit (passing continuously beneath `INPUT` and `OUTPUT`) plus a hover-revealed 5-stage vertical product pipeline (`</>` → `>` → `✦` → `<` → `{ }`) directly reinforces `llmanon`'s anonymization/deanonymization mental model.
 - **Decision**:
   - Mount `<canvas id="bg-pipeline" aria-hidden="true">` fixed at `z-index: 0` behind `.app-shell` (`z-index: 1`) with `pointer-events: none`.
-  - Render an even, low-opacity (`~7.5%`) orthogonal + 45-degree circuit with slow ambient micro-pulses across the whole viewport.
-  - On hovering either free side margin outside the terminals, smoothly reveal a vertical 5-stage rounded-square pipeline (`</> → > → ✦ → < → { }`) with thin vector glyphs (no text labels) and a descending stage-by-stage steel-cyan pulse.
+  - Render a slightly denser, low-opacity (`10.5%`, `58px` lane spacing, 10 vertical bus columns) orthogonal + 45-degree circuit with rare slow ambient pulses (`5` pulses, `14–22 px/s`) across the whole viewport.
+  - On hovering either free side margin outside the terminals, smoothly reveal a vertical 5-stage rounded-square pipeline (`</> → > → ✦ → < → { }`) with thin vector glyphs (no text labels), `220 ms` leave hysteresis, and slow cubic-eased fades (`1.4 s` fade-in, `1.8 s` fade-out) plus a calm descending stage-by-stage steel-cyan pulse.
   - Keep it 100% toggleable in one step via `<body data-bg-anim="off">` or `ENABLE_BG_PIPELINE = false` in `web/app.js`, with automatic pause on `document.hidden` and static rendering under `prefers-reduced-motion: reduce`.
 - **Consequences**: Zero impact on terminal legibility or functionality; reinforces product purpose while remaining instantly reversible.
