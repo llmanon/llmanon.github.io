@@ -345,6 +345,15 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
         self.assertIn("info-circle-source", html)
         self.assertIn("Import file", html)
         self.assertIn("Download output", html)
+        # Structured airy popovers parity (titles, leads, Scroll & Diff guidance)
+        for key in ("local", "disclaimer", "guide"):
+            popup = LLMANON.INFO_POPUPS[key]
+            self.assertIn(popup["title"], html)
+            self.assertIn(popup["lead"], html)
+        self.assertIn("info-popover-lead", html)
+        self.assertIn("info-popover-body", html)
+        self.assertIn("Scroll (sync / unsync)", html)
+        self.assertIn("Diff (highlights)", html)
 
     def test_ram_only_zero_leak_static_audit_web(self) -> None:
         forbidden_tokens = (
@@ -528,6 +537,11 @@ class TestOfflineBundleBuilder(unittest.TestCase):
                 "Disclaimer",
                 "User Guide",
                 "Source Code",
+                "100% Local · No Data Upload",
+                "Use With Caution — No Liability",
+                "How to use llmanon",
+                "Scroll (sync / unsync)",
+                "Diff (highlights)",
             ):
                 self.assertIn(ui_token, local_html)
             local_html_markup = re.sub(r"<style>[\s\S]*?</style>", "", local_html)

@@ -173,6 +173,95 @@ MANUAL_TOKEN_LABEL = "MASKED"
 MAX_IMPORT_BYTES = 5 * 1024 * 1024
 REPO_URL = "https://github.com/llmanon/llmanon.github.io"
 
+# Structured help popups (wording synchronized with web/index.html)
+INFO_POPUPS = {
+    "local": {
+        "title": "100% Local · No Data Upload",
+        "accent_key": "green_fg",
+        "dot_key": "accent_border",
+        "lead": (
+            "Everything runs strictly in your device's volatile memory — "
+            "your code and secrets never leave this session."
+        ),
+        "items": (
+            (
+                "RAM-only processing",
+                "Anonymization, deanonymization, manual masks, and local file imports stay strictly in volatile memory.",
+            ),
+            (
+                "Zero upload or sharing",
+                "Nothing is sent to the author, GitHub, or any third party; zero outbound network calls.",
+            ),
+            (
+                "No persistence",
+                "Nothing is saved to disk automatically. Clicking Reset RAM or closing the window wipes all mappings immediately.",
+            ),
+            (
+                "Offline mode",
+                "Running locally as a standalone Python desktop app with zero internet connection required.",
+            ),
+        ),
+    },
+    "disclaimer": {
+        "title": "Use With Caution — No Liability",
+        "accent_key": "danger_fg",
+        "dot_key": "danger_fg",
+        "lead": (
+            "Automated redaction is a safety net, not a guarantee — "
+            "always inspect OUTPUT before sharing it externally."
+        ),
+        "items": (
+            (
+                "Best-effort detection",
+                "Pattern rules cover common secrets, DSNs, IPs, emails, and domains, but custom, uncommon, or obfuscated formats may slip through.",
+            ),
+            (
+                "Manual review required",
+                "Always read the anonymized OUTPUT line by line before pasting it into an LLM, ticket, or chat.",
+            ),
+            (
+                "Catch missed values",
+                "Select any remaining sensitive span in INPUT and click Manual to mask it as @@MASKED_N@@.",
+            ),
+            (
+                'No liability ("as is")',
+                "Provided without warranty; the authors disclaim all responsibility for accidental data disclosure or loss.",
+            ),
+        ),
+    },
+    "guide": {
+        "title": "How to use llmanon",
+        "accent_key": "blue_fg",
+        "dot_key": "blue_fg",
+        "lead": (
+            "Sanitize sensitive snippets before sending them to an LLM, "
+            "then restore the exact original values from the reply."
+        ),
+        "items": (
+            (
+                "Anonymize & Deanonymize",
+                "Paste text or import a file into INPUT, then click Anonymize → (Ctrl+Enter) or ← Deanonymize (Ctrl+Shift+Enter).",
+            ),
+            (
+                "Scroll (sync / unsync)",
+                "Toggle Scroll to link vertical scrolling across INPUT and OUTPUT for side-by-side comparison, or turn it off to inspect each panel independently.",
+            ),
+            (
+                "Diff (highlights)",
+                "Toggle Diff to show or hide before/after color highlights (red detections, green tokens, yellow exclusions, and blue manual masks).",
+            ),
+            (
+                "Click highlights & Manual mask",
+                "In INPUT, click a red or yellow span to exclude or restore it for this session; select any text and click Manual (@@MASKED_N@@), or click a blue span to undo it.",
+            ),
+            (
+                "Import, export & Reset RAM",
+                "Use Import file to read local files strictly in RAM, Copy output / Download output to export, and Reset RAM to wipe all tokens (@@TYPE_N@@ · @@MASKED_N@@).",
+            ),
+        ),
+    },
+}
+
 THEME = {
     "bg": "#111317",
     "panel": "#07080a",
@@ -1401,38 +1490,12 @@ class AnonymizerApp:
             if same:
                 return
 
-        specs = {
-            "local": (
-                "Local Only — RAM-Only Architecture",
-                THEME["green_fg"],
-                (
-                    "• 100% RAM-only: anonymization, deanonymization, and file reads run strictly in volatile memory.\n\n"
-                    "• Zero network: no outbound requests, no telemetry, nothing uploaded or shared.\n\n"
-                    "• Zero disk persistence: nothing is saved automatically. Clicking Reset RAM or closing the window wipes all mappings immediately."
-                ),
-            ),
-            "disclaimer": (
-                "Disclaimer — Use With Caution",
-                THEME["danger_fg"],
-                (
-                    "• Best-effort detection: automated rules cannot guarantee 100% coverage; uncommon, custom, or obfuscated secret formats may slip through.\n\n"
-                    "• Always review OUTPUT manually before copying or sharing it with any LLM or third party.\n\n"
-                    "• Select any missed sensitive text in INPUT and click Manual (@@MASKED_N@@).\n\n"
-                    "• Provided 'as is' with zero liability for any accidental data disclosure."
-                ),
-            ),
-            "guide": (
-                "User Guide — How to Use llmanon",
-                THEME["blue_fg"],
-                (
-                    "• Paste text or click Import file in INPUT, then click Anonymize → (Ctrl+Enter) or ← Deanonymize (Ctrl+Shift+Enter).\n\n"
-                    "• Click a red / yellow highlight in INPUT to exclude or restore a value for this session.\n\n"
-                    "• Select text in INPUT + click Manual to mask it as @@MASKED_N@@; click a blue highlight to undo.\n\n"
-                    "• Tokens are 100% compatible with llmanon.github.io (@@TYPE_N@@ · @@MASKED_N@@)."
-                ),
-            ),
-        }
-        title, accent_fg, body = specs[key]
+        spec = INFO_POPUPS[key]
+        title = spec["title"]
+        accent_fg = THEME[spec["accent_key"]]
+        dot_fg = THEME[spec["dot_key"]]
+        lead = spec["lead"]
+        items = spec["items"]
 
         win = tk.Toplevel(self.root)
         self._info_win = win
@@ -1440,7 +1503,10 @@ class AnonymizerApp:
         win.title(title)
         win.configure(bg=THEME["surface"])
         win.transient(self.root)
-        win.geometry("460x280")
+        width = 480 if key == "guide" else 445
+        height = 400 if key == "guide" else 345
+        win.geometry(f"{width}x{height}")
+        win.minsize(380, 280)
         apply_windows_dark_titlebar(win)
 
         card = tk.Frame(
@@ -1458,21 +1524,88 @@ class AnonymizerApp:
             fg=accent_fg,
             font=(self.mono, 10, "bold"),
             anchor="w",
-        ).pack(fill="x", padx=14, pady=(12, 8))
+        ).pack(fill="x", padx=18, pady=(15, 6))
 
         tk.Label(
             card,
-            text=body,
+            text=lead,
             bg=THEME["surface"],
             fg=THEME["text"],
             font=("Segoe UI", 9),
-            anchor="nw",
+            anchor="w",
             justify="left",
-            wraplength=425,
-        ).pack(fill="both", expand=True, padx=14, pady=(0, 10))
+            wraplength=width - 42,
+        ).pack(fill="x", padx=18, pady=(0, 10))
+
+        tk.Frame(card, bg=THEME["border"], height=1).pack(fill="x", padx=18, pady=(0, 10))
+
+        # Contained scrollable body (only scrolls if content exceeds compact window height)
+        body_wrap = tk.Frame(card, bg=THEME["surface"])
+        body_wrap.pack(fill="both", expand=True, padx=(18, 10), pady=(0, 8))
+
+        body_text = tk.Text(
+            body_wrap,
+            bg=THEME["surface"],
+            fg=THEME["muted"],
+            bd=0,
+            highlightthickness=0,
+            wrap="word",
+            font=("Segoe UI", 9),
+            spacing1=2,
+            spacing2=4,
+            spacing3=8,
+            cursor="arrow",
+            padx=0,
+            pady=0,
+        )
+        body_scroll = tk.Canvas(
+            body_wrap,
+            width=8,
+            bg=THEME["surface"],
+            highlightthickness=0,
+            bd=0,
+        )
+
+        def _update_popup_scroll(first: str, last: str) -> None:
+            f_val, l_val = float(first), float(last)
+            body_scroll.delete("all")
+            if l_val - f_val >= 0.999:
+                return
+            h = max(body_scroll.winfo_height(), 1)
+            top = int(f_val * h)
+            bot = max(int(l_val * h), top + 24)
+            body_scroll.create_rectangle(
+                2, top, 6, min(bot, h), fill=THEME["scroll_thumb"], outline=""
+            )
+
+        body_text.configure(yscrollcommand=_update_popup_scroll)
+        body_scroll.pack(side="right", fill="y", padx=(6, 0))
+        body_text.pack(side="left", fill="both", expand=True)
+
+        def _on_popup_wheel(event) -> str:
+            delta = -1 if getattr(event, "delta", 0) > 0 else 1
+            body_text.yview_scroll(delta, "units")
+            return "break"
+
+        body_text.bind("<MouseWheel>", _on_popup_wheel)
+        body_text.bind("<Button-4>", lambda _e: (body_text.yview_scroll(-1, "units"), "break")[1])
+        body_text.bind("<Button-5>", lambda _e: (body_text.yview_scroll(1, "units"), "break")[1])
+
+        body_text.tag_configure("dot", foreground=dot_fg, font=("Segoe UI", 9, "bold"))
+        body_text.tag_configure("label", foreground=THEME["text"], font=("Segoe UI", 9, "bold"))
+        body_text.tag_configure("desc", foreground=THEME["muted"], font=("Segoe UI", 9))
+
+        for idx, (item_label, item_desc) in enumerate(items):
+            if idx > 0:
+                body_text.insert("end", "\n")
+            body_text.insert("end", "•  ", "dot")
+            body_text.insert("end", item_label, "label")
+            body_text.insert("end", f" — {item_desc}", "desc")
+
+        body_text.configure(state="disabled")
 
         btn_row = tk.Frame(card, bg=THEME["surface"])
-        btn_row.pack(fill="x", padx=14, pady=(0, 12))
+        btn_row.pack(fill="x", padx=18, pady=(4, 14))
 
         RoundedButton(
             btn_row,

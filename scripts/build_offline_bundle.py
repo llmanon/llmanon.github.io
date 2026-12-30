@@ -340,17 +340,18 @@ def build_single_file_html(repo_root: Path = REPO_ROOT) -> str:
     )
 
     privacy_offline_bullet = (
-        "<li><strong>Full offline mode:</strong> download the standalone "
-        "<strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) "
-        "to run locally with no internet connection at all.</li>"
+        "<li><strong>Offline mode</strong> — Download the "
+        "<strong>Offline bundle</strong> (standalone <code>llmanon-local.html</code> "
+        "+ desktop Python app) to run completely disconnected from the internet.</li>"
     )
-    if privacy_offline_bullet in html:
-        html = html.replace(
-            privacy_offline_bullet,
-            "<li><strong>Full offline mode:</strong> running locally from standalone "
-            "<code>llmanon-local.html</code> with no internet connection required.</li>",
-            1,
-        )
+    if privacy_offline_bullet not in html:
+        raise RuntimeError("Failed to locate privacy offline bullet in web/index.html")
+    html = html.replace(
+        privacy_offline_bullet,
+        "<li><strong>Offline mode</strong> — Running locally from standalone "
+        "<code>llmanon-local.html</code> with zero internet connection required.</li>",
+        1,
+    )
 
     return html
 

@@ -145,14 +145,17 @@
           <span>Local Only</span>
           <span class="info-circle info-circle-green" aria-hidden="true">i</span>
         </button>
-        <div id="privacy-popover" class="info-popover" role="region" aria-label="Privacy and RAM-only details">
+        <div id="privacy-popover" class="info-popover info-popover-green" role="region" aria-label="Privacy and RAM-only details">
           <p class="info-popover-title">100% Local · No Data Upload</p>
-          <ul class="info-popover-list">
-            <li><strong>RAM-only execution:</strong> all anonymization, deanonymization, and file reads run strictly in volatile memory.</li>
-            <li><strong>Zero data upload:</strong> nothing is ever uploaded or shared with the author, GitHub, or any third party (enforced by a strict zero-network CSP).</li>
-            <li><strong>Nothing saved in your browser:</strong> no cookies and no browser persistence — refreshing (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes everything immediately.</li>
-            <li><strong>Full offline mode:</strong> download the standalone <strong>Offline bundle</strong> (or single-file <code>llmanon-local.html</code>) to run locally with no internet connection at all.</li>
-          </ul>
+          <p class="info-popover-lead">Everything runs strictly in your device's volatile memory — your code and secrets never leave this session.</p>
+          <div class="info-popover-body">
+            <ul class="info-popover-list">
+              <li><strong>RAM-only processing</strong> — Anonymization, deanonymization, manual masks, and local file imports stay strictly in volatile memory.</li>
+              <li><strong>Zero upload or sharing</strong> — Nothing is sent to the author, GitHub, or any third party; enforced by a strict zero-network Content Security Policy (<code>connect-src 'none'</code>).</li>
+              <li><strong>No persistence</strong> — Nothing is saved to disk or browser storage. Refreshing (<code>F5</code>), clicking <strong>Reset RAM</strong>, or closing the window wipes all mappings immediately.</li>
+              <li><strong>Offline mode</strong> — Download the <strong>Offline bundle</strong> (standalone <code>llmanon-local.html</code> + desktop Python app) to run completely disconnected from the internet.</li>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -168,14 +171,17 @@
           <span>Disclaimer</span>
           <span class="info-circle info-circle-red" aria-hidden="true">!</span>
         </button>
-        <div id="disclaimer-popover" class="info-popover" role="region" aria-label="Disclaimer">
+        <div id="disclaimer-popover" class="info-popover info-popover-red" role="region" aria-label="Disclaimer">
           <p class="info-popover-title info-popover-title-red">Use With Caution — No Liability</p>
-          <ul class="info-popover-list">
-            <li><strong>Best-effort detection:</strong> automated rules cannot guarantee 100% coverage; uncommon, custom, or obfuscated secret formats may slip through.</li>
-            <li><strong>Always review OUTPUT manually:</strong> carefully inspect the anonymized result before pasting or sending it to any LLM or third party.</li>
-            <li><strong>Mask missed items manually:</strong> select any remaining sensitive text in <strong>INPUT</strong> and click <strong>Manual</strong> (<code>@@MASKED_N@@</code>).</li>
-            <li><strong>Provided "as is":</strong> the authors disclaim all responsibility and liability for any accidental data disclosure or loss resulting from use of this tool.</li>
-          </ul>
+          <p class="info-popover-lead">Automated redaction is a safety net, not a guarantee — always inspect OUTPUT before sharing it externally.</p>
+          <div class="info-popover-body">
+            <ul class="info-popover-list">
+              <li><strong>Best-effort detection</strong> — Pattern rules cover common secrets, DSNs, IPs, emails, and domains, but custom, uncommon, or obfuscated formats may slip through.</li>
+              <li><strong>Manual review required</strong> — Always read the anonymized <strong>OUTPUT</strong> line by line before pasting it into an LLM, ticket, or chat.</li>
+              <li><strong>Catch missed values</strong> — Select any remaining sensitive span in <strong>INPUT</strong> and click <strong>Manual</strong> to mask it as <code>@@MASKED_N@@</code>.</li>
+              <li><strong>No liability ("as is")</strong> — Provided without warranty; the authors disclaim all responsibility for accidental data disclosure or loss.</li>
+            </ul>
+          </div>
         </div>
       </div>
 
@@ -191,15 +197,18 @@
           <span>User Guide</span>
           <span class="info-circle info-circle-blue" aria-hidden="true">?</span>
         </button>
-        <div id="guide-popover" class="info-popover info-popover-wide" role="region" aria-label="User guide">
+        <div id="guide-popover" class="info-popover info-popover-wide info-popover-blue" role="region" aria-label="User guide">
           <p class="info-popover-title info-popover-title-blue">How to use llmanon</p>
-          <ul class="info-popover-list">
-            <li><strong>Anonymize / Deanonymize:</strong> paste text or drop a file into <strong>INPUT</strong>, then click <strong>Anonymize →</strong> (<code>Ctrl+Enter</code>) or <strong>← Deanonymize</strong> (<code>Ctrl+Shift+Enter</code>).</li>
-            <li><strong>Interactive highlights (INPUT):</strong> click a <strong>red / yellow</strong> highlight to exclude or restore a value for this session; click a <strong>blue</strong> highlight to undo a manual mask.</li>
-            <li><strong>Manual masking:</strong> select any text in <strong>INPUT</strong> and click <strong>Manual</strong> to replace it with <code>@@MASKED_N@@</code>.</li>
-            <li><strong>Local file import &amp; export:</strong> drag &amp; drop a <code>.log</code>, <code>.yaml</code>, <code>.env</code>, or <code>.json</code> file into <strong>INPUT</strong> (or click <strong>Import file</strong>) — read locally in RAM only. Use <strong>Copy output</strong> or <strong>Download output</strong> to save the result.</li>
-            <li><strong>Token compatibility &amp; reset:</strong> tokens match <code>src/llmanon.py</code> (<code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code>). Reloading (<code>F5</code>) or clicking <strong>Reset RAM</strong> wipes all traces from memory.</li>
-          </ul>
+          <p class="info-popover-lead">Sanitize sensitive snippets before sending them to an LLM, then restore the exact original values from the reply.</p>
+          <div class="info-popover-body">
+            <ul class="info-popover-list">
+              <li><strong>Anonymize &amp; Deanonymize</strong> — Paste text or drop a file into <strong>INPUT</strong>, then click <strong>Anonymize →</strong> (<code>Ctrl+Enter</code>) or <strong>← Deanonymize</strong> (<code>Ctrl+Shift+Enter</code>).</li>
+              <li><strong>Scroll (sync / unsync)</strong> — Toggle <strong>Scroll</strong> to link vertical scrolling across <strong>INPUT</strong> and <strong>OUTPUT</strong> for side-by-side comparison, or turn it off to inspect each panel independently.</li>
+              <li><strong>Diff (highlights)</strong> — Toggle <strong>Diff</strong> to show or hide before/after color highlights (red detections, green tokens, yellow exclusions, and blue manual masks).</li>
+              <li><strong>Click highlights &amp; Manual mask</strong> — In <strong>INPUT</strong>, click a <strong>red</strong> or <strong>yellow</strong> span to exclude or restore it for this session; select any text and click <strong>Manual</strong> (<code>@@MASKED_N@@</code>), or click a <strong>blue</strong> span to undo it.</li>
+              <li><strong>Import, export &amp; Reset RAM</strong> — Use <strong>Import file</strong> (or drag &amp; drop) to read local files strictly in RAM, <strong>Copy output</strong> / <strong>Download output</strong> to export, and <strong>Reset RAM</strong> (or <code>F5</code>) to wipe all tokens (<code>@@TYPE_N@@</code> · <code>@@MASKED_N@@</code>).</li>
+            </ul>
+          </div>
         </div>
       </div>
 
