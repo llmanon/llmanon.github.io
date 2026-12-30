@@ -8,7 +8,7 @@ PUBLIC_DOMAIN_ALLOWLIST = {
     "gitlab.com",
     "kubernetes.io",
     "docs.aws.amazon.com",
-    "harbor.exemple.fr"
+    "harbor.exemple.fr",
     "registry.terraform.io",
     "pypi.org",
     "npmjs.com",
