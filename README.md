@@ -10,8 +10,8 @@ Anonymiseur / désanonymiseur **100 % RAM-only** pour masquer secrets, tokens, D
   - Aperçu : [`src/preview.jpg`](src/preview.jpg)
 - **Console web RAM-only (GitHub Pages)** → [`web/`](web/)
   - Interface statique sombre mate, zéro dépendance externe, CSP stricte, aucun stockage navigateur ni appel réseau.
-  - Accès en ligne : https://m4tbc.github.io/llmanon/
-- **Pack hors-ligne** → [GitHub Releases](https://github.com/m4tbc/llmanon/releases/latest)
+  - Accès en ligne : https://llmanon.github.io/
+- **Pack hors-ligne** → [GitHub Releases](https://github.com/llmanon/llmanon.github.io/releases/latest)
 
 ## Gouvernance & garanties
 

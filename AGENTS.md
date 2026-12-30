@@ -1,6 +1,6 @@
 # AGENTS.md — Gouvernance & Mémoire Projet `llmanon`
 
-Dépôt : `github.com/m4tbc/llmanon`  
+Dépôt : `github.com/llmanon/llmanon.github.io`  
 Objectif : structurer et maintenir la console web **RAM-only** (GitHub Pages) et le **pack hors-ligne** autour de `src/llmanon.py`, en mode **100 % DevOps / IaC**, étape par étape.
 
 ---

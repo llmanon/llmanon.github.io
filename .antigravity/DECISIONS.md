@@ -79,3 +79,14 @@ Journal des décisions structurantes prises et maintenues à chaque étape valid
   - `tests/test_rules.py` exécute `src/llmanon.py` en mode headless (`unittest`, zéro dépendance externe, 100 % données synthétiques/RFC), vérifie la parité avec `web/engine.js` via Node, audite les invariants RAM-only/CSP et vérifie le déterminisme du bundle.
   - `.github/workflows/ci.yml` et `.github/workflows/release.yml` n'utilisent que des actions officielles `actions/*` et la CLI GitHub `gh` préinstallée, avec permissions minimales explicites.
 - **Conséquences** : Builds reproductibles, audits exécutés à chaque PR/push/release, et aucune dépendance CI tierce non contrôlée.
+
+---
+
+## ADR-007 — Migration vers l'organisation GitHub `llmanon/llmanon.github.io`
+- **Date** : 2026-12-30
+- **Statut** : Acceptée
+- **Contexte** : L'URL GitHub Pages souhaitée est `https://llmanon.github.io/` sans nom d'utilisateur personnel, tout en restant 100 % gratuit et 100 % GitHub, avec source unique de vérité (monorepo).
+- **Décision** :
+  - Transférer le monorepo vers l'organisation GitHub `llmanon` et renommer le dépôt en `llmanon.github.io`.
+  - Mettre à jour le remote Git, le lien GitHub Releases de `web/index.html`, `README.md`, `tests/test_rules.py` et les fichiers de gouvernance.
+- **Conséquences** : Console web servie à la racine `https://llmanon.github.io/`, Releases centralisées sur `github.com/llmanon/llmanon.github.io/releases`.

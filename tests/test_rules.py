@@ -181,12 +181,12 @@ class TestPythonRules(unittest.TestCase):
     def test_url_private_vs_public_allowlist(self) -> None:
         src = (
             "private=https://portal.internal.example/login "
-            "pub1=https://github.com/m4tbc/llmanon "
+            "pub1=https://github.com/llmanon/llmanon.github.io "
             "pub2=https://harbor.exemple.fr/projects"
         )
         out = _run_anon(self.app, src)
         self.assertIn("private=https://@@HOST_1@@/login", out)
-        self.assertIn("pub1=https://github.com/m4tbc/llmanon", out)
+        self.assertIn("pub1=https://github.com/llmanon/llmanon.github.io", out)
         self.assertIn("pub2=https://harbor.exemple.fr/projects", out)
 
     def test_access_keys(self) -> None:
@@ -307,7 +307,7 @@ class TestWebSecurityAndGovernance(unittest.TestCase):
             self.assertEqual(body, "", "Script inline interdit détecté")
 
         # Lien release hors-ligne présent
-        self.assertIn("github.com/m4tbc/llmanon/releases", html)
+        self.assertIn("github.com/llmanon/llmanon.github.io/releases", html)
 
     def test_ram_only_zero_leak_static_audit_web(self) -> None:
         forbidden_tokens = (
@@ -368,7 +368,7 @@ const eng = new AnonymizerEngine();
 const input = [
   "-----BEGIN RSA PRIVATE KEY-----\nMIIFAKE001\n-----END RSA PRIVATE KEY-----",
   "dsn=postgresql://svcuser:synthPass99@db.internal.example:5432/app",
-  "url=https://portal.internal.example/v1 pub=https://github.com/m4tbc/llmanon",
+  "url=https://portal.internal.example/v1 pub=https://github.com/llmanon/llmanon.github.io",
   "aws=AKIAIOSFODNN7EXAMPLE",
   "Authorization: Bearer synth_bearer_001",
   "jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3OCJ9.syntheticSig123456",
@@ -381,7 +381,7 @@ const res = eng.anonymize(input);
 assert(res.output.includes("@@PRIVATE_KEY_1@@"));
 assert(res.output.includes("postgresql://@@CRED_USER_1@@:@@PASSWORD_1@@@@@HOST_1@@:5432/app"));
 assert(res.output.includes("https://@@HOST_2@@/v1"));
-assert(res.output.includes("https://github.com/m4tbc/llmanon"));
+assert(res.output.includes("https://github.com/llmanon/llmanon.github.io"));
 assert(res.output.includes("@@ACCESS_KEY_1@@"));
 assert(res.output.includes("Authorization: Bearer @@TOKEN_1@@"));
 assert(res.output.includes("jwt=@@TOKEN_2@@"));

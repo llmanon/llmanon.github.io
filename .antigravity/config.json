@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "project": {
     "name": "llmanon",
-    "repository": "github.com/m4tbc/llmanon",
+    "repository": "github.com/llmanon/llmanon.github.io",
     "default_branch": "main",
     "mode": "devops-iac",
     "language": "fr"
