@@ -167,6 +167,12 @@ body {
   font-size: 11.5px;
 }
 
+.pill-btn-bar {
+  height: 29px;
+  padding: 0 12px;
+  font-size: 11.5px;
+}
+
 .pill-btn-xs {
   height: 24px;
   padding: 0 10px;
@@ -285,7 +291,7 @@ body {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 .panel-section {
@@ -301,21 +307,37 @@ body {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  flex-wrap: nowrap;
 }
 
 .panel-tab-left {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
+  flex-shrink: 0;
+}
+
+/* Controls aligned on the OUTPUT tab row, outside the terminal frame */
+.inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-bottom: 5px;
+  flex-wrap: nowrap;
+}
+
+.inline-controls-right {
+  margin-left: auto;
+  flex-shrink: 0;
 }
 
 .terminal-tab {
   position: relative;
   z-index: 2;
   margin: 0 0 -1px 0;
-  padding: 5px 14px 6px;
+  padding: 7px 15px 8px;
   border-radius: 9px 9px 0 0;
   border: 1px solid var(--border);
   border-bottom: 1px solid var(--terminal);
@@ -378,6 +400,20 @@ body {
 .editor-shell.is-dragover {
   border-color: var(--accent-border);
   border-style: dashed;
+}
+
+/* Floating top-right dock inside INPUT (Exclusions) */
+.terminal-corner-top-right {
+  position: absolute;
+  top: 8px;
+  right: 18px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: var(--radius-pill);
+  background-color: rgba(11, 13, 17, 0.88);
+  backdrop-filter: blur(4px);
 }
 
 /* Floating bottom-right action dock inside each terminal */
@@ -450,6 +486,12 @@ body {
   overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: var(--scroll-thumb) var(--terminal-alt);
+}
+
+/* Reserve top clearance inside INPUT so Exclusions: N never overlaps line 1 */
+.editor-backdrop,
+.editor-textarea {
+  padding-top: 40px;
 }
 
 .editor-backdrop::-webkit-scrollbar,
@@ -916,16 +958,17 @@ mark.hl-manual {
   white-space: nowrap;
 }
 
-@media (max-width: 900px) {
-  .control-bar {
+@media (max-width: 960px) {
+  .output-control-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+
+  .inline-controls {
     flex-wrap: wrap;
   }
 
-  .control-group {
-    flex-wrap: wrap;
-  }
-
-  .control-group-right {
+  .inline-controls-right {
     margin-left: 0;
     width: 100%;
     justify-content: flex-end;
