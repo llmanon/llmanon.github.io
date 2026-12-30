@@ -3,14 +3,8 @@ name: Release — Offline Bundle
 on:
   push:
     tags:
-      - "v*"
+      - "v*.*.*"
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version du pack hors-ligne pour build manuel (sans publication Release)"
-        required: false
-        default: "manual"
-        type: string
 
 permissions:
   contents: read
@@ -38,37 +32,26 @@ jobs:
       - name: Run test and security gate
         run: python -m unittest discover -s tests -p "test_*.py" -v
 
-      - name: Resolve release version
-        shell: bash
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          set -euo pipefail
-          if [ "$EVENT_NAME" = "push" ]; then
-            echo "RELEASE_TAG=$REF_NAME" >> "$GITHUB_ENV"
-            echo "RELEASE_VERSION=$REF_NAME" >> "$GITHUB_ENV"
-          else
-            echo "RELEASE_TAG=" >> "$GITHUB_ENV"
-            echo "RELEASE_VERSION=${INPUT_VERSION:-manual}" >> "$GITHUB_ENV"
-          fi
-
       - name: Build deterministic offline bundle
-        run: python scripts/build_offline_bundle.py --version "$RELEASE_VERSION" --output-dir dist
+        run: python3 scripts/build_offline_bundle.py --output-dir dist
 
-      - name: Verify SHA-256 checksum
+      - name: Verify SHA256SUMS and archive contents
         shell: bash
         run: |
           set -euo pipefail
           cd dist
-          sha256sum -c ./*.sha256
+          sha256sum -c SHA256SUMS
+          unzip -l llmanon-offline.zip
+          unzip -p llmanon-offline.zip llmanon/lancer_llmanon.sh | sh -n
 
-      - name: Upload bundle artifact
+      - name: Upload bundle artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: llmanon-offline-${{ env.RELEASE_VERSION }}
-          path: dist/llmanon-offline-*
+          name: llmanon-offline-${{ github.ref_name }}
+          path: |
+            dist/llmanon-offline.zip
+            dist/llmanon.py
+            dist/SHA256SUMS
           retention-days: 14
 
       - name: Publish GitHub Release
@@ -76,14 +59,19 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
+          ASSETS=(
+            dist/llmanon-offline.zip
+            dist/llmanon.py
+            dist/SHA256SUMS
+          )
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" dist/llmanon-offline-*.zip dist/llmanon-offline-*.zip.sha256 --clobber
+            gh release upload "$RELEASE_TAG" "${ASSETS[@]}" --clobber
           else
             gh release create "$RELEASE_TAG" \
-              dist/llmanon-offline-*.zip \
-              dist/llmanon-offline-*.zip.sha256 \
+              "${ASSETS[@]}" \
               --title "llmanon $RELEASE_TAG (Pack hors-ligne RAM-only)" \
               --generate-notes
           fi
